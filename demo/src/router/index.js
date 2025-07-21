@@ -4,6 +4,10 @@ import login from '@/components/login'         // 导入 login 组件
 import Index from '@/views/Index'         // 导入 index 组件  
 import Detail from '@/views/Detail'    
 import Register from '@/components/Register'     
+import Bargain from '@/views/Bargain'
+import Order from '@/views/Order'
+import Energy from '@/views/Energy'
+import Mine from '@/views/Mine'
 Vue.use(Router)
 
 export default new Router({
@@ -31,6 +35,26 @@ export default new Router({
       path: '/register',    
       name: 'register',
       component:Register   
+    },
+    {
+      path: '/bargain',
+      name: 'bargain',
+      component: Bargain
+    },
+    {
+      path: '/order',
+      name: 'order',
+      component: Order
+    },
+    {
+      path: '/energy',
+      name: 'energy',
+      component: Energy
+    },
+    {
+      path: '/mine',
+      name: 'mine',
+      component: Mine
     },
   ]
 })
