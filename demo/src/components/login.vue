@@ -3,44 +3,95 @@
     <h2>登录</h2>
     <div class="form-group">
       <label>用户名：</label>
-      <input v-model="username" type="text" placeholder="请输入用户名" />
+      <input 
+        v-model="username" 
+        type="text" 
+        placeholder="请输入用户名" 
+        :disabled="isSubmitting"
+      />
     </div>
     <div class="form-group">
       <label>密码：</label>
-      <input v-model="password" type="password" placeholder="请输入密码" />
+      <input 
+        v-model="password" 
+        type="password" 
+        placeholder="请输入密码" 
+        :disabled="isSubmitting"
+      />
     </div>
     <div class="btn-group">
-      <button @click="login">登录</button>
-      <button class="register-btn" @click="goRegister">注册</button>
+      <button 
+        @click="login" 
+        :disabled="isSubmitting"
+      >
+        <span v-if="!isSubmitting">登录</span>
+        <span v-if="isSubmitting">登录中...</span>
+      </button>
+      <button 
+        class="register-btn" 
+        @click="goRegister"
+        :disabled="isSubmitting"
+      >
+        注册
+      </button>
     </div>
-    <p v-if="message">{{ message }}</p>
+    <p v-if="message" :class="messageType" class="message">{{ message }}</p>
   </div>
 </template>
 
 <script>
+import axios from 'axios'
 export default {
-  data() {
+  data () {
     return {
       username: '',
       password: '',
-      message: ''
+      message: '',
+      isSubmitting: false,
+      messageType: ''
     }
   },
   methods: {
-    login() {
-      if (this.username === 'admin' && this.password === '123456') {
-        this.message = '登录成功！';
+    async login () {
+      this.message = ''
+      this.messageType = ''
+
+      if (!this.username.trim()) {
+        this.message = '请输入用户名'
+        this.messageType = 'error'
+        return
+      }
+      if (!this.password.trim()) {
+        this.message = '请输入密码'
+        this.messageType = 'error'
+        return
+      }
+
+      this.isSubmitting = true
+
+      try {
+        const response = await this.$axios.post('/api/login', {
+          username: this.username,
+          password: this.password
+        })
+        // 登录成功，保存 token
+        const token = response.data.token
+        localStorage.setItem('jwtToken', token)
+        this.message = '登录成功！即将跳转...'
+        this.messageType = 'success'
         setTimeout(() => {
-          this.$router.push('/index');
-        }, 300);
-      } else {
-        this.message = '用户名或密码错误';
+          this.$router.push('/index')
+        }, 1000)
+      } catch (error) {
+        console.log(error.response)
+        this.message = '登录失败：用户名或密码错误'
+        this.messageType = 'error'
+      } finally {
+        this.isSubmitting = false
       }
     },
-    goRegister() {
-      setTimeout(() => {
-        this.$router.push('/register');
-      }, 300);
+    goRegister () {
+      this.$router.push('/register')
     }
   }
 }
@@ -62,20 +113,28 @@ export default {
 label {
   display: block;
   margin-bottom: 5px;
+  font-size: 14px;
 }
 input {
   width: 100%;
   padding: 8px;
   box-sizing: border-box;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+input:disabled {
+  background-color: #f5f5f5;
+  cursor: not-allowed;
 }
 .btn-group {
   display: flex;
   justify-content: space-between;
   margin-top: 10px;
+  gap: 10px;
 }
 button {
-  width: 48%;
-  padding: 10px;
+  flex: 1;
+  padding: 8px 0;
   background: #42b983;
   color: #fff;
   border: none;
@@ -84,18 +143,36 @@ button {
   cursor: pointer;
   transition: background 0.2s;
 }
-button:hover {
+button:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+button:hover:enabled {
   background: #369870;
 }
 .register-btn {
   background: #fff;
   color: #42b983;
   border: 1px solid #42b983;
-  font-weight: bold;
 }
-.register-btn:hover {
-  background: #ffd04b;
-  color: #fff;
-  border: 1px solid #ffd04b;
+.register-btn:hover:enabled {
+  background: #f0f9f4;
+}
+.message {
+  margin-top: 15px;
+  padding: 5px;
+  text-align: center;
+  font-size: 14px;
+}
+.message.success {
+  color: #42b983;
+  background-color: #f0f9f4;
+  border: 1px solid #e6f7ef;
+}
+.message.error {
+  color: #f56c6c;
+  background-color: #fef0f0;
+  border: 1px solid #fee2e2;
 }
 </style>
+    

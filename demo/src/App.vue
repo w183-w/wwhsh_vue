@@ -26,7 +26,7 @@
 
 <script>
 export default {
-  data() {
+  data () {
     return {
       navList: [
         { name: '首页', path: '/index' },
@@ -42,97 +42,97 @@ export default {
     }
   },
   computed: {
-    isLoginPage() {
-      return this.$route.path === '/login';
+    isLoginPage () {
+      return this.$route.path === '/login'
     },
-    isMainPage() {
+    isMainPage () {
       // 只允许主页面滑动
-      return this.navList.some(item => item.path === this.$route.path);
+      return this.navList.some(item => item.path === this.$route.path)
     },
-    transitionName() {
-      const isPrevMain = this.navList.some(item => item.path === this.prevPath);
-      const isCurrentMain = this.isMainPage;
-      return (isPrevMain && isCurrentMain) ? 'slide-left' : 'fade';
+    transitionName () {
+      const isPrevMain = this.navList.some(item => item.path === this.prevPath)
+      const isCurrentMain = this.isMainPage
+      return (isPrevMain && isCurrentMain) ? 'slide-left' : 'fade'
     }
   },
-  mounted() {
-    this.prevPath = this.$route.path;
+  mounted () {
+    this.prevPath = this.$route.path
     this.$nextTick(() => {
       if (this.isMainPage) {
-        this.bindWheelEvent();
+        this.bindWheelEvent()
       }
-      this.syncActiveIndex();
-    });
+      this.syncActiveIndex()
+    })
   },
-  updated() {
+  updated () {
     this.$nextTick(() => {
       if (this.isMainPage) {
-        this.bindWheelEvent();
+        this.bindWheelEvent()
       } else {
-        this.unbindWheelEvent();
+        this.unbindWheelEvent()
       }
-    });
+    })
   },
-  beforeDestroy() {
-    this.unbindWheelEvent();
+  beforeDestroy () {
+    this.unbindWheelEvent()
   },
   watch: {
-    '$route.path': function(newPath, oldPath) {
-      this.prevPath = oldPath;
-      this.syncActiveIndex();
+    '$route.path': function (newPath, oldPath) {
+      this.prevPath = oldPath
+      this.syncActiveIndex()
       this.$nextTick(() => {
         if (this.isMainPage) {
-          this.bindWheelEvent();
+          this.bindWheelEvent()
         } else {
-          this.unbindWheelEvent();
+          this.unbindWheelEvent()
         }
-      });
+      })
     }
   },
   methods: {
-    bindWheelEvent() {
+    bindWheelEvent () {
       if (this.$refs.navbar) {
-        this.unbindWheelEvent();
-        this.$refs.navbar.addEventListener('wheel', this.handleWheel, { passive: false });
+        this.unbindWheelEvent()
+        this.$refs.navbar.addEventListener('wheel', this.handleWheel, { passive: false })
       }
     },
-    unbindWheelEvent() {
+    unbindWheelEvent () {
       if (this.$refs.navbar) {
-        this.$refs.navbar.removeEventListener('wheel', this.handleWheel);
+        this.$refs.navbar.removeEventListener('wheel', this.handleWheel)
       }
     },
-    handleWheel(e) {
-      e.preventDefault();
+    handleWheel (e) {
+      e.preventDefault()
       if (e.deltaY > 0 && this.activeIndex < this.navList.length - 1) {
-        this.activeIndex++;
-        this.switchPage();
+        this.activeIndex++
+        this.switchPage()
       } else if (e.deltaY < 0 && this.activeIndex > 0) {
-        this.activeIndex--;
-        this.switchPage();
+        this.activeIndex--
+        this.switchPage()
       }
     },
-    onNavClick(idx) {
-      this.activeIndex = idx;
-      this.switchPage();
+    onNavClick (idx) {
+      this.activeIndex = idx
+      this.switchPage()
     },
-    switchPage() {
-      const path = this.navList[this.activeIndex].path;
+    switchPage () {
+      const path = this.navList[this.activeIndex].path
       if (this.$route.path !== path) {
-        this.$router.push(path);
+        this.$router.push(path)
       }
     },
-    syncActiveIndex() {
-      const idx = this.navList.findIndex(item => item.path === this.$route.path);
-      if (idx !== -1) this.activeIndex = idx;
+    syncActiveIndex () {
+      const idx = this.navList.findIndex(item => item.path === this.$route.path)
+      if (idx !== -1) this.activeIndex = idx
     },
-    delayGo(path) {
-      this.$router.push(path.toLowerCase());
+    delayGo (path) {
+      this.$router.push(path.toLowerCase())
     },
-    goToLogin() {
-      this.$router.push('/login');
+    goToLogin () {
+      this.$router.push('/login')
     },
-    onSearch() {
-      alert('搜索内容：' + this.searchText);
+    onSearch () {
+      alert('搜索内容：' + this.searchText)
     }
   }
 }

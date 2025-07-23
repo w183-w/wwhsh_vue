@@ -1,14 +1,16 @@
 <template>
-  <div>
-    <div style="text-align:center; margin-top:40px;">
-      <h1>欢迎来到首页！</h1>
-      <p>这里是 index.vue 页面，你可以在这里添加你想要的内容。</p>
-    </div>
+  <div class="index-page">
+    <h2>首页</h2>
+    <p>这里是首页内容。</p>
   </div>
 </template>
 
 <script>
+export default {
+  name: 'Index'
+}
 </script>
 
 <style scoped>
+.index-page { padding: 30px; }
 </style>
