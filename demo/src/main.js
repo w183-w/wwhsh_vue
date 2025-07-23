@@ -4,6 +4,8 @@ import Vue from 'vue'
 import axios from 'axios'
 import App from './App'
 import router from './router'
+import VueAwesomeSwiper from 'vue-awesome-swiper'
+import 'swiper/swiper-bundle.css'
 
 // 配置axios基础路径
 axios.defaults.baseURL = 'http://localhost:8000'
@@ -21,6 +23,8 @@ axios.interceptors.request.use(config => {
 })
 
 Vue.config.productionTip = false
+
+Vue.use(VueAwesomeSwiper)
 
 /* eslint-disable no-new */
 new Vue({
