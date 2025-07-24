@@ -1,13 +1,19 @@
 import Vue from 'vue'
 import Router from 'vue-router'
-import login from '@/components/login' // 导入 login 组件
+import UserLogin from '@/components/UserLogin'
 import Index from '@/views/Index' // 导入 index 组件
 import Detail from '@/views/Detail'
-import Register from '@/components/Register'
+import UserRegister from '@/components/UserRegister'
 import Bargain from '@/views/Bargain'
 import Order from '@/views/Order'
 import Energy from '@/views/Energy'
 import Mine from '@/views/Mine'
+import MerchantRegister from '@/components/MerchantRegister' // 可后续独立出商家注册页
+import MerchantLogin from '@/components/MerchantLogin'
+import AdminRegister from '@/components/AdminRegister' // 可后续独立出管理员注册页
+import MerchantIndex from '@/views/MerchantIndex' // 新建商家首页
+import AdminIndex from '@/views/AdminIndex' // 新建管理员首页
+import AdminLogin from '@/components/AdminLogin'
 Vue.use(Router)
 
 export default new Router({
@@ -24,7 +30,7 @@ export default new Router({
     {
       path: '/login', // 访问http://localhost:8000/login
       name: 'login', // 路由名称
-      component: login // 加载components/login.vue
+      component: UserLogin // 加载components/login.vue
     },
     {
       path: '/detail',
@@ -34,7 +40,7 @@ export default new Router({
     {
       path: '/register',
       name: 'register',
-      component: Register
+      component: UserRegister
     },
     {
       path: '/bargain',
@@ -55,6 +61,41 @@ export default new Router({
       path: '/mine',
       name: 'mine',
       component: Mine
+    },
+    {
+      path: '/merchant-register',
+      name: 'merchant-register',
+      component: MerchantRegister
+    },
+    {
+      path: '/merchant-login',
+      name: 'merchant-login',
+      component: MerchantLogin
+    },
+    {
+      path: '/admin-register',
+      name: 'admin-register',
+      component: AdminRegister
+    },
+    {
+      path: '/merchant-index',
+      name: 'merchant-index',
+      component: MerchantIndex
+    },
+    {
+      path: '/admin-index',
+      name: 'admin-index',
+      component: AdminIndex
+    },
+    {
+      path: '/admin-login',
+      name: 'admin-login',
+      component: AdminLogin
+    },
+    {
+      path: '/admin-register',
+      name: 'admin-register',
+      component: AdminRegister
     }
   ]
 })

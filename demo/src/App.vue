@@ -1,7 +1,7 @@
 <template>
   <div id="app">
-    <!-- 只有当前路由不是 /login 时才显示导航栏 -->
-    <nav class="navbar" v-if="!isLoginPage" ref="navbar">
+    <!-- 只在主页面显示导航栏 -->
+    <nav class="navbar" v-if="showNavBar && !hideNavBar" ref="navbar">
       <div class="nav-left">
         <img src="@/assets/logo.png" alt="logo" class="nav-logo" />
         <span
@@ -38,10 +38,20 @@ export default {
       ],
       activeIndex: 0,
       searchText: '',
-      prevPath: ''
+      prevPath: '',
+      hideNavBar: false // 新增
     }
   },
   computed: {
+    showNavBar() {
+      // 只在主页面显示导航栏，注册/登录页和商家/管理员首页都不显示
+      const noNavRoutes = [
+        '/login', '/register',
+        '/merchant-login', '/merchant-register', '/merchant-index',
+        '/admin-login', '/admin-register', '/admin-index'
+      ]
+      return !noNavRoutes.includes(this.$route.path)
+    },
     isLoginPage () {
       return this.$route.path === '/login'
     },
@@ -58,59 +68,28 @@ export default {
   mounted () {
     this.prevPath = this.$route.path
     this.$nextTick(() => {
-      if (this.isMainPage) {
-        this.bindWheelEvent()
-      }
       this.syncActiveIndex()
+    })
+    // 监听全局事件，动态隐藏导航栏
+    this.$root.$on('hideNavBar', val => {
+      this.hideNavBar = val
     })
   },
   updated () {
     this.$nextTick(() => {
-      if (this.isMainPage) {
-        this.bindWheelEvent()
-      } else {
-        this.unbindWheelEvent()
-      }
+      // nothing
     })
   },
   beforeDestroy () {
-    this.unbindWheelEvent()
+    // nothing
   },
   watch: {
     '$route.path': function (newPath, oldPath) {
       this.prevPath = oldPath
       this.syncActiveIndex()
-      this.$nextTick(() => {
-        if (this.isMainPage) {
-          this.bindWheelEvent()
-        } else {
-          this.unbindWheelEvent()
-        }
-      })
     }
   },
   methods: {
-    bindWheelEvent () {
-      if (this.$refs.navbar) {
-        this.unbindWheelEvent()
-        this.$refs.navbar.addEventListener('wheel', this.handleWheel, { passive: false })
-      }
-    },
-    unbindWheelEvent () {
-      if (this.$refs.navbar) {
-        this.$refs.navbar.removeEventListener('wheel', this.handleWheel)
-      }
-    },
-    handleWheel (e) {
-      e.preventDefault()
-      if (e.deltaY > 0 && this.activeIndex < this.navList.length - 1) {
-        this.activeIndex++
-        this.switchPage()
-      } else if (e.deltaY < 0 && this.activeIndex > 0) {
-        this.activeIndex--
-        this.switchPage()
-      }
-    },
     onNavClick (idx) {
       this.activeIndex = idx
       this.switchPage()

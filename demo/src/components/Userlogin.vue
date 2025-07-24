@@ -1,6 +1,21 @@
+// =========================
+// 用户多身份登录组件（Userlogin）
+// =========================
 <template>
   <div class="login-container">
-    <h2>登录</h2>
+    <!-- 身份选择区 -->
+    <div class="identity-select">
+      <div 
+        v-for="item in identities" 
+        :key="item.value" 
+        :class="['identity-item', {active: identity === item.value}]"
+        @click="identity = item.value"
+      >
+        {{ item.label }}
+      </div>
+    </div>
+    <h2>{{ identities.find(i => i.value === identity).label }}</h2>
+    <!-- 用户名输入框 -->
     <div class="form-group">
       <label>用户名：</label>
       <input 
@@ -10,6 +25,7 @@
         :disabled="isSubmitting"
       />
     </div>
+    <!-- 密码输入框 -->
     <div class="form-group">
       <label>密码：</label>
       <input 
@@ -19,6 +35,7 @@
         :disabled="isSubmitting"
       />
     </div>
+    <!-- 按钮区 -->
     <div class="btn-group">
       <button 
         @click="login" 
@@ -35,10 +52,14 @@
         注册
       </button>
     </div>
+    <!-- 消息提示 -->
     <p v-if="message" :class="messageType" class="message">{{ message }}</p>
   </div>
 </template>
 
+// =========================
+// 组件逻辑
+// =========================
 <script>
 import axios from 'axios'
 export default {
@@ -48,14 +69,20 @@ export default {
       password: '',
       message: '',
       isSubmitting: false,
-      messageType: ''
+      messageType: '',
+      identity: 'user',
+      identities: [
+        { label: '用户登录', value: 'user' },
+        { label: '商家登录', value: 'merchant' },
+        { label: '管理员登录', value: 'admin' }
+      ]
     }
   },
   methods: {
+    // 登录方法（根据身份切换接口和跳转）
     async login () {
       this.message = ''
       this.messageType = ''
-
       if (!this.username.trim()) {
         this.message = '请输入用户名'
         this.messageType = 'error'
@@ -66,39 +93,55 @@ export default {
         this.messageType = 'error'
         return
       }
-
       this.isSubmitting = true
-
+      let url = '/api/login'
+      let redirect = '/index'
+      if (this.identity === 'merchant') {
+        url = '/api/merchant/login'
+        redirect = '/merchant-index'
+      } else if (this.identity === 'admin') {
+        url = '/api/admin/login'
+        redirect = '/admin-index'
+      }
       try {
-        const response = await this.$axios.post('/api/login', {
+        const response = await this.$axios.post(url, {
           username: this.username,
           password: this.password
         })
-        // 登录成功，保存 token
         const token = response.data.token
         localStorage.setItem('jwtToken', token)
         this.message = '登录成功！即将跳转...'
         this.messageType = 'success'
         setTimeout(() => {
-          this.$router.push('/index')
+          this.$router.push(redirect)
         }, 1000)
       } catch (error) {
-        console.log(error.response)
         this.message = '登录失败：用户名或密码错误'
         this.messageType = 'error'
       } finally {
         this.isSubmitting = false
       }
     },
+    // 跳转到注册页（根据身份）
     goRegister () {
-      this.$router.push('/register')
+      if (this.identity === 'user') {
+        this.$router.push('/register')
+      } else if (this.identity === 'merchant') {
+        this.$router.push('/merchant-register')
+      } else if (this.identity === 'admin') {
+        this.$router.push('/admin-register')
+      }
     }
   }
 }
 </script>
 
+// =========================
+// 页面样式
+// =========================
 <style scoped>
 .login-container {
+  position: relative;
   width: 300px;
   margin: 100px auto;
   padding: 30px;
@@ -106,6 +149,31 @@ export default {
   border-radius: 8px;
   box-shadow: 0 2px 8px #f0f1f2;
   background: #fff;
+}
+.identity-select {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  left: -110px;
+  top: 0;
+  height: 100%;
+  justify-content: center;
+  gap: 18px;
+}
+.identity-item {
+  padding: 12px 18px;
+  border-radius: 8px 0 0 8px;
+  background: #f7f7fa;
+  color: #888;
+  cursor: pointer;
+  font-size: 16px;
+  text-align: center;
+  transition: background 0.2s, color 0.2s;
+}
+.identity-item.active {
+  background: #42b983;
+  color: #fff;
+  font-weight: bold;
 }
 .form-group {
   margin-bottom: 15px;

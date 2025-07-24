@@ -1,17 +1,23 @@
+// =========================
+// 商家注册组件（MerchantRegister）
+// =========================
 <template>
   <div class="register-container">
-    <h2>注册</h2>
+    <h2>商家注册</h2>
     <form @submit.prevent="submitForm">
+      <!-- 用户名输入 -->
       <div class="form-group">
         <label>用户名<span class="required">*</span>：</label>
         <input v-model="form.username" type="text" placeholder="请输入用户名" required autocomplete="off" />
         <div v-if="!form.username && submitted" class="error-msg">用户名不能为空</div>
       </div>
+      <!-- 密码输入 -->
       <div class="form-group">
         <label>密码<span class="required">*</span>：</label>
         <input v-model="form.password" type="password" placeholder="请输入密码" required autocomplete="off" />
         <div v-if="!form.password && submitted" class="error-msg">密码不能为空</div>
       </div>
+      <!-- 性别选择 -->
       <div class="form-group">
         <label>性别<span class="required">*</span>：</label>
         <select v-model="form.gender" required>
@@ -22,12 +28,13 @@
         </select>
         <div v-if="!form.gender && submitted" class="error-msg">性别不能为空</div>
       </div>
+      <!-- 手机号输入 -->
       <div class="form-group">
-        <label>手机号码<span class="required">*</span>：</label>
+        <label>手机号<span class="required">*</span>：</label>
         <input 
           v-model="form.phone" 
           type="tel" 
-          placeholder="请输入手机号码" 
+          placeholder="请输入手机号" 
           required 
           @input="validatePhone"
         />
@@ -35,6 +42,7 @@
           {{ phoneError || '手机号不能为空' }}
         </div>
       </div>
+      <!-- 提交按钮 -->
       <button 
         type="submit" 
         :disabled="!form.gender || !form.phone || !form.username || !form.password || isSubmitting"
@@ -43,10 +51,14 @@
         <span v-if="isSubmitting">提交中...</span>
       </button>
     </form>
+    <!-- 消息提示 -->
     <p v-if="message" :class="messageType" class="message">{{ message }}</p>
   </div>
 </template>
 
+// =========================
+// 组件逻辑
+// =========================
 <script>
 import axios from 'axios'
 export default {
@@ -59,46 +71,38 @@ export default {
         password: ''
       },
       message: '',
-      messageType: '', // success 或 error
-      submitted: false, // 标记是否提交过表单
-      phoneError: '', // 手机号验证错误信息
-      isSubmitting: false // 防止重复提交
+      messageType: '',
+      submitted: false,
+      phoneError: '',
+      isSubmitting: false
     }
   },
   methods: {
-    // 验证手机号格式
+    // 手机号格式校验
     validatePhone() {
       const reg = /^1[3-9]\d{9}$/
       if (this.form.phone && !reg.test(this.form.phone)) {
-        this.phoneError = '请输入正确的手机号码'
+        this.phoneError = '请输入正确的手机号'
       } else {
         this.phoneError = ''
       }
     },
-    
+    // 表单提交
     submitForm () {
       this.submitted = true
       this.message = ''
-      
-      // 校验必填项
       if (!this.form.gender || !this.form.username || !this.form.password || !this.form.phone) {
         this.message = '请填写所有必填项'
         this.messageType = 'error'
         return
       }
-      
-      // 校验手机号格式
       if (this.phoneError) {
         this.message = this.phoneError
         this.messageType = 'error'
         return
       }
-      
-      // 防止重复提交
       this.isSubmitting = true
-      
-      // 发送注册请求（已移除Authorization头）
-      axios.post('/api/register', {
+      axios.post('/api/merchant/register', {
         gender: this.form.gender,
         phone: this.form.phone,
         username: this.form.username,
@@ -111,27 +115,21 @@ export default {
         .then(response => {
           this.message = '注册成功！即将跳转到登录页...'
           this.messageType = 'success'
-          // 延迟跳转，让用户看到提示信息
           setTimeout(() => {
-            this.$router.push('/login')
+            this.$router.push('/merchant-login')
           }, 1500)
         })
         .catch(error => {
-          console.error('注册失败:', error)
           this.messageType = 'error'
           if (error.response) {
-            // 后端返回的错误信息
             this.message = `注册失败：${error.response.data.message || error.response.statusText}`
           } else if (error.request) {
-            // 请求发出但无响应
             this.message = '注册失败：无法连接到服务器'
           } else {
-            // 请求配置错误
             this.message = `注册失败：${error.message}`
           }
         })
         .finally(() => {
-          // 无论成功失败都重置提交状态
           this.isSubmitting = false
         })
     }
@@ -139,6 +137,9 @@ export default {
 }
 </script>
 
+// =========================
+// 页面样式
+// =========================
 <style scoped>
 .register-container {
   width: 350px;
@@ -210,4 +211,4 @@ button:disabled {
   color: #f56c6c;
   background-color: #fef0f0;
 }
-</style>
+</style> 

@@ -1,13 +1,13 @@
+// =========================
+// 首页主页面（Index.vue）
+// =========================
 <template>
+  <!-- 页面整体装饰与容器 -->
   <div class="index-bg-decor">
-    <div class="bg-decor-shape bg-decor-blue"></div>
-    <div class="bg-decor-shape bg-decor-yellow"></div>
-    <div class="bg-decor-shape bg-decor-pink"></div>
-    <div class="bg-decor-shape bg-decor-green"></div>
-    <div class="bg-decor-shape bg-decor-cyan"></div>
-    <div class="bg-decor-shape bg-decor-orange"></div>
     <div class="index-container">
-      <!-- 左侧竖向锚点导航栏 -->
+      <!-- ========================= -->
+      <!-- 左侧竖向锚点导航栏（快速跳转各区块） -->
+      <!-- ========================= -->
       <div class="anchor-navbar-vertical">
         <div class="anchor-item-vertical" @click="scrollToAnchor('coupon')">去领券</div>
         <div class="anchor-item-vertical" @click="scrollToAnchor('invite')">去邀请</div>
@@ -15,7 +15,9 @@
         <div class="anchor-item-vertical" @click="scrollToAnchor('subsidy')">官方补贴</div>
         <div class="anchor-item-vertical" @click="scrollToAnchor('order')">去下单</div>
       </div>
-      <!-- 轮播图区域，使用 Swiper 实现 3D Coverflow 效果 -->
+      <!-- ========================= -->
+      <!-- 轮播图区（Swiper 3D效果） -->
+      <!-- ========================= -->
       <div class="swiper-container my-swiper" id="coupon">
         <swiper ref="mySwiper" :options="swiperOption">
           <swiper-slide v-for="(img, idx) in images" :key="idx" @click="onBannerClick(idx)">
@@ -24,8 +26,9 @@
           <div class="swiper-pagination" slot="pagination"></div>
         </swiper>
       </div>
-
-      <!-- 时间轴卡片区（带滑动特效） -->
+      <!-- ========================= -->
+      <!-- 时间轴卡片区（平台特色入口） -->
+      <!-- ========================= -->
       <div class="timeline-card-wrap">
         <transition name="slide-fade" mode="out-in">
           <div class="timeline-card" :key="activeIdx">
@@ -39,8 +42,9 @@
           </div>
         </transition>
       </div>
-
-      <!-- 时间轴入口区（独占一行） -->
+      <!-- ========================= -->
+      <!-- 时间轴快捷入口区（各平台） -->
+      <!-- ========================= -->
       <div class="timeline-bar">
         <div class="timeline-line"></div>
         <div class="timeline-nodes">
@@ -54,8 +58,9 @@
           </div>
         </div>
       </div>
-
-      <!-- 内容卡片区（交错排列） -->
+      <!-- ========================= -->
+      <!-- 功能卡片区（邀请/会员/补贴） -->
+      <!-- ========================= -->
       <div class="feature-section">
         <div
           class="feature-card-wrap"
@@ -85,8 +90,9 @@
           </div>
         </div>
       </div>
-
-      <!-- 服务类型选择区（单选+高亮） -->
+      <!-- ========================= -->
+      <!-- 服务类型切换区（外卖/团购） -->
+      <!-- ========================= -->
       <div class="service-type">
         <button
           class="service-btn"
@@ -99,26 +105,81 @@
           @click="serviceType = 'group'"
         >到店团购</button>
       </div>
-
-      <!-- 筛选选项区 -->
-      <div class="filter-options" v-if="serviceType === 'takeout'">
-        <button class="filter-btn">距离</button>
-        <button class="filter-btn">高返现</button>
-        <button class="filter-btn">无需反馈</button>
-        <button class="filter-btn">大牌</button>
-        <button class="filter-btn">筛选</button>
-        <button class="filter-btn">只看可抢</button>
+      <!-- ========================= -->
+      <!-- 筛选栏（排序/高返现/大牌等） -->
+      <!-- ========================= -->
+      <div class="filter-bar">
+        <div class="filter-select" @click="showSortDropdown = !showSortDropdown">
+          {{ sortTypeLabel }}
+          <span class="arrow-down"></span>
+          <div v-if="showSortDropdown" class="dropdown-menu">
+            <div class="dropdown-item" v-for="item in sortTypes" :key="item.value" @click.stop="selectSortType(item.value)">
+              {{ item.label }}
+            </div>
+          </div>
+        </div>
+        <button class="filter-btn" :class="{active: filters.highRebate}" @click="toggleFilter('highRebate')">高返现</button>
+        <button class="filter-btn" :class="{active: filters.noFeedback}" @click="toggleFilter('noFeedback')">无需反馈</button>
+        <button class="filter-btn" :class="{active: filters.brand}" @click="toggleFilter('brand')">大牌</button>
+        <button class="filter-btn" @click="showFilterPanel = true">
+          筛选 <span class="icon-filter"></span>
+        </button>
+        <label class="switch-label">
+          <input type="checkbox" v-model="filters.onlyAvailable" />
+          <span class="switch-slider"></span>
+          <span class="switch-text">只看可抢</span>
+        </label>
       </div>
-      <div class="filter-options" v-if="serviceType === 'group'">
-        <button class="filter-btn">距离</button>
-        <button class="filter-btn">高返现</button>
-        <button class="filter-btn">无需反馈</button>
-        <button class="filter-btn">大牌</button>
-        <button class="filter-btn">筛选</button>
-        <button class="filter-btn">只看可抢</button>
+      <!-- ========================= -->
+      <!-- 大筛选弹窗（多条件多选） -->
+      <!-- ========================= -->
+      <div v-if="showFilterPanel" class="filter-panel-mask" @click.self="showFilterPanel = false">
+        <div class="filter-panel">
+          <!-- 品类筛选 -->
+          <div class="filter-section">
+            <div class="filter-title">品类</div>
+            <div class="filter-group">
+              <button v-for="item in categories" :key="item" class="filter-chip" :class="{selected: selectedCategories.includes(item)}" @click="toggleCategory(item)">
+                {{ item }}
+              </button>
+            </div>
+          </div>
+          <!-- 平台筛选 -->
+          <div class="filter-section">
+            <div class="filter-title">平台</div>
+            <div class="filter-group">
+              <button v-for="item in platforms" :key="item" class="filter-chip" :class="{selected: selectedPlatforms.includes(item)}" @click="togglePlatform(item)">
+                {{ item }}
+              </button>
+            </div>
+          </div>
+          <!-- 活动类型筛选 -->
+          <div class="filter-section">
+            <div class="filter-title">活动类型</div>
+            <div class="filter-group">
+              <button v-for="item in activityTypes" :key="item" class="filter-chip" :class="{selected: selectedActivityTypes.includes(item)}" @click="toggleActivityType(item)">
+                {{ item }}
+              </button>
+            </div>
+          </div>
+          <!-- 距离筛选 -->
+          <div class="filter-section">
+            <div class="filter-title">距离</div>
+            <div class="filter-group">
+              <button v-for="item in distances" :key="item" class="filter-chip" :class="{selected: selectedDistance === item}" @click="selectDistance(item)">
+                {{ item }}
+              </button>
+            </div>
+          </div>
+          <div class="filter-panel-footer">
+            <button class="filter-reset-btn" @click="resetFilterPanel">重置</button>
+            <button class="filter-confirm-btn" @click="applyFilterPanel">完成</button>
+          </div>
+        </div>
       </div>
-
-      <!-- 商家列表区 -->
+      <!-- ========================= -->
+      <!-- 商家列表区（外卖/团购） -->
+      <!-- ========================= -->
       <div class="shop-list" v-if="serviceType === 'takeout'" id="order">
         <div class="shop-card">外卖商家1信息</div>
         <div class="shop-card">外卖商家2信息</div>
@@ -133,24 +194,30 @@
   </div>
 </template>
 
+// =========================
+// 组件逻辑与数据
+// =========================
 <script>
 export default {
+  // 首页页面组件
   data () {
     return {
+      // 轮播图图片列表
       images: [
         require('@/assets/banner1.png'),
         require('@/assets/banner2.png'),
         require('@/assets/banner3.png'),
-        require('@/assets/banner1.png'), // 測試多圖
+        require('@/assets/banner1.png'), // 测试多图
         require('@/assets/banner2.png'),
         require('@/assets/banner3.png')
       ],
+      // Swiper 轮播配置
       swiperOption: {
-        effect: 'coverflow',
-        grabCursor: true,
-        centeredSlides: true,
-        slidesPerView: 'auto', // 支持多圖
-        spaceBetween: 40, // 增加間距
+        effect: 'coverflow', // 3D效果
+        grabCursor: true, // 鼠标手势
+        centeredSlides: true, // 居中显示
+        slidesPerView: 'auto', // 支持多图
+        spaceBetween: 40, // 增加间距
         initialSlide: 0,
         autoplay: {
           delay: 2500,
@@ -160,7 +227,7 @@ export default {
           rotate: 0,
           stretch: 60, // 拉伸更大
           depth: 200, // 深度更大
-          modifier: 1.2, // 視覺更立體
+          modifier: 1.2, // 视觉更立体
           slideShadows: true
         },
         loop: true,
@@ -168,8 +235,11 @@ export default {
           el: '.swiper-pagination'
         }
       },
+      // 服务类型，外卖/团购切换
       serviceType: 'takeout',
+      // 时间轴当前高亮索引
       activeIdx: 0,
+      // 快捷入口按钮数据
       quickBtns: [
         { key: 'meituan', text: '美团领券', icon: 'https://img.icons8.com/color/48/000000/taobao.png', bigImg: 'https://img.icons8.com/color/144/000000/taobao.png', desc: '美团外卖专属优惠券，点外卖更省钱！' },
         { key: 'eleme', text: '饿了么领券', icon: 'https://img.icons8.com/color/48/000000/taobao.png', bigImg: 'https://img.icons8.com/color/144/000000/taobao.png', desc: '饿了么外卖红包天天领，吃喝玩乐享不停。' },
@@ -178,6 +248,7 @@ export default {
         { key: 'tmall', text: '天猫领券', icon: 'https://img.icons8.com/color/48/000000/taobao.png', bigImg: 'https://img.icons8.com/color/144/000000/taobao.png', desc: '天猫品牌补贴券，正品保障，省钱购物。' },
         { key: 'redpacket', text: '领取红包', icon: 'https://img.icons8.com/color/48/000000/taobao.png', bigImg: 'https://img.icons8.com/color/144/000000/taobao.png', desc: '淘宝红包天天领，购物更优惠。' }
       ],
+      // 功能卡片区数据
       features: [
         {
           title: '邀请有奖',
@@ -204,14 +275,52 @@ export default {
           linkText: '查看补贴活动'
         }
       ],
-      // currentSlide: 0, // 不再需要自定義圓點高亮
+      // 筛选相关数据
+      showSortDropdown: false, // 是否显示排序下拉
+      sortType: 'default', // 当前排序类型
+      sortTypes: [
+        { label: '默认排序', value: 'default' },
+        { label: '距离优先', value: 'distance' },
+        { label: '返利优先', value: 'rebate' }
+      ],
+      filters: {
+        highRebate: false, // 高返现
+        noFeedback: false, // 无需反馈
+        brand: false, // 大牌
+        onlyAvailable: false // 只看可抢
+      },
+      showFilterPanel: false, // 是否显示大筛选弹窗
+      categories: ['早餐', '正餐', '夜宵', '饮品', '甜品', '零售', '水果'], // 品类
+      selectedCategories: [], // 已选品类
+      platforms: ['美团', '饿了么', '抖音', '京东秒送'], // 平台
+      selectedPlatforms: [], // 已选平台
+      activityTypes: ['晓晓霸王餐', '美团试吃官', '饿了么美食探'], // 活动类型
+      selectedActivityTypes: [], // 已选活动类型
+      distances: ['1km内', '2km内', '3km内', '5km内'], // 距离
+      selectedDistance: '', // 已选距离
     }
   },
-  mounted() {
-    // 監聽swiper切換事件，更新currentSlide
-    // 無需監聽currentSlide
+  // =========================
+  // 计算属性
+  // =========================
+  computed: {
+    // 当前排序类型的显示文本
+    sortTypeLabel() {
+      const found = this.sortTypes.find(i => i.value === this.sortType);
+      return found ? found.label : '排序';
+    }
   },
+  // =========================
+  // 生命周期钩子
+  // =========================
+  mounted() {
+    // 这里可监听swiper事件等
+  },
+  // =========================
+  // 主要方法
+  // =========================
   methods: {
+    // 跳转到平台对应链接
     goTo(platform) {
       const urls = {
         meituan: 'https://h5.waimai.meituan.com/waimai/mindex/home',
@@ -223,24 +332,22 @@ export default {
       }
       window.open(urls[platform], '_blank')
     },
+    // 轮播图点击切换到指定图片
     onBannerClick(idx) {
-      // 點擊圖片切換到該圖片
       if (this.$refs.mySwiper && this.$refs.mySwiper.swiper) {
-        // 修正：swiper的realIndex和loop模式下slideTo的idx對應
-        // 需用slideTo(idx+1)（因loop模式下第一張是複製的）
         this.$refs.mySwiper.swiper.slideToLoop(idx, 500, false);
       }
     },
+    // 跳转到功能卡片详情页
     goFeatureLink(link) {
-      // 跳轉到新頁面（可根據實際情況用router或window.open）
       if (link.startsWith('http')) {
         window.open(link, '_blank');
       } else {
         this.$router.push(link);
       }
     },
+    // 平滑滚动到指定锚点
     scrollToAnchor(anchor) {
-      // 平滑滚动到指定锚点
       this.$nextTick(() => {
         const el = document.getElementById(anchor);
         if (el) {
@@ -248,93 +355,61 @@ export default {
         }
       });
     },
-    // goToSlide(idx) {
-    //   // 點擊圓點切換
-    //   if (this.$refs.mySwiper && this.$refs.mySwiper.swiper) {
-    //     this.$refs.mySwiper.swiper.slideToLoop(idx);
-    //   }
-    // }
+    // 选择排序类型
+    selectSortType(val) {
+      this.sortType = val;
+      this.showSortDropdown = false;
+    },
+    // 切换筛选项
+    toggleFilter(key) {
+      this.filters[key] = !this.filters[key];
+    },
+    // 多选品类
+    toggleCategory(item) {
+      const idx = this.selectedCategories.indexOf(item);
+      if (idx > -1) this.selectedCategories.splice(idx, 1);
+      else this.selectedCategories.push(item);
+    },
+    // 多选平台
+    togglePlatform(item) {
+      const idx = this.selectedPlatforms.indexOf(item);
+      if (idx > -1) this.selectedPlatforms.splice(idx, 1);
+      else this.selectedPlatforms.push(item);
+    },
+    // 多选活动类型
+    toggleActivityType(item) {
+      const idx = this.selectedActivityTypes.indexOf(item);
+      if (idx > -1) this.selectedActivityTypes.splice(idx, 1);
+      else this.selectedActivityTypes.push(item);
+    },
+    // 单选距离
+    selectDistance(item) {
+      this.selectedDistance = item;
+    },
+    // 重置筛选弹窗
+    resetFilterPanel() {
+      this.selectedCategories = [];
+      this.selectedPlatforms = [];
+      this.selectedActivityTypes = [];
+      this.selectedDistance = '';
+    },
+    // 应用筛选条件
+    applyFilterPanel() {
+      this.showFilterPanel = false;
+      // 这里可以触发实际的筛选逻辑
+    }
   }
 }
 </script>
 
+// =========================
+// 页面样式
+// =========================
 <style scoped>
-/* 背景装饰（随页面滚动） */
+/* 背景装饰已移除 */
 .index-bg-decor {
   position: relative;
-  min-height: 100vh;
   background: #f8fafc;
-  overflow-x: hidden;
-}
-/* 让背景色块随内容滚动（非fixed） */
-.bg-decor-shape {
-  position: absolute;
-  pointer-events: none;
-  z-index: 0;
-  will-change: transform, opacity;
-  transition: opacity 0.3s;
-}
-.bg-decor-blue {
-  left: -180px;
-  top: -120px;
-  width: 520px;
-  height: 520px;
-  background: radial-gradient(circle at 60% 40%, #e6f7ff 70%, #bae7ff 100%, transparent 100%);
-  border-radius: 50%;
-  opacity: 0.85;
-  filter: blur(2px);
-}
-.bg-decor-yellow {
-  right: -160px;
-  top: 320px;
-  width: 420px;
-  height: 420px;
-  background: radial-gradient(circle at 40% 60%, #fffbe6 70%, #ffe58f 100%, transparent 100%);
-  border-radius: 50%;
-  opacity: 0.7;
-  filter: blur(2px);
-}
-/* 新增下方装饰色块 */
-.bg-decor-pink {
-  left: 10vw;
-  bottom: -180px;
-  width: 340px;
-  height: 340px;
-  background: radial-gradient(circle at 60% 60%, #fff0f6 70%, #ffadd2 100%, transparent 100%);
-  border-radius: 50%;
-  opacity: 0.6;
-  filter: blur(2px);
-}
-.bg-decor-green {
-  right: 8vw;
-  bottom: -120px;
-  width: 280px;
-  height: 280px;
-  background: radial-gradient(circle at 40% 60%, #f6ffed 70%, #b7eb8f 100%, transparent 100%);
-  border-radius: 50%;
-  opacity: 0.5;
-  filter: blur(2px);
-}
-/* 中间区域装饰色块 */
-.bg-decor-cyan {
-  left: 38vw;
-  top: 48vh;
-  width: 180px;
-  height: 180px;
-  background: radial-gradient(circle at 60% 60%, #e6fffb 70%, #87e8de 100%, transparent 100%);
-  border-radius: 50%;
-  opacity: 0.45;
-  filter: blur(1.5px);
-}
-.bg-decor-orange {
-  right: 32vw;
-  top: 62vh;
-  width: 120px;
-  height: 120px;
-  background: radial-gradient(circle at 40% 60%, #fff7e6 70%, #ffd591 100%, transparent 100%);
-  border-radius: 50%;
-  opacity: 0.38;
-  filter: blur(1.5px);
 }
 .index-container {
   position: relative;
@@ -517,8 +592,8 @@ export default {
   letter-spacing: 1px;
 }
 .service-btn.active {
-  background: #ff4d4f;
-  color: #fff;
+  background: #ff4d4f !important;
+  color: #fff !important;
   box-shadow: 0 4px 16px rgba(255,77,79,0.10);
 }
 .filter-options {
@@ -528,18 +603,17 @@ export default {
   margin-bottom: 40px;
 }
 .filter-btn {
-  padding: 12px 32px;
+  padding: 10px 24px;
   border-radius: 16px;
   background: #f7f7fa;
   border: none;
-  color: #ff4d4f;
-  font-size: 18px;
+  color: #222;
+  font-size: 16px;
   cursor: pointer;
-  transition: background 0.2s, color 0.2s;
   font-weight: 500;
+  transition: background 0.2s, color 0.2s;
 }
-.filter-btn:hover {
-  background: #fff1b8;
+.filter-btn.active {
   color: #ff4d4f;
 }
 .shop-list {
@@ -726,4 +800,213 @@ export default {
   background: #fff1b8;
   color: #d4380d;
  }
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 32px auto 24px auto;
+  font-size: 18px;
+  position: relative;
+  z-index: 10;
+  justify-content: center;
+  max-width: 900px;
+  width: 100%;
+}
+.filter-select {
+  position: relative;
+  background: #f7f7fa;
+  border-radius: 16px;
+  padding: 10px 32px 10px 18px;
+  color: #222;
+  cursor: pointer;
+  font-weight: 500;
+  min-width: 90px;
+  user-select: none;
+  transition: color 0.2s;
+}
+.filter-select.active {
+  color: #ff4d4f;
+}
+.arrow-down {
+  display: inline-block;
+  margin-left: 8px;
+  border: solid #222;
+  border-width: 0 2px 2px 0;
+  padding: 3px;
+  transform: rotate(45deg);
+  transition: border-color 0.2s;
+}
+.filter-select.active .arrow-down {
+  border-color: #ff4d4f;
+}
+.dropdown-menu {
+  position: absolute;
+  left: 0;
+  top: 110%;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  min-width: 120px;
+  z-index: 100;
+}
+.dropdown-item {
+  padding: 12px 18px;
+  cursor: pointer;
+  color: #222;
+  transition: background 0.18s;
+}
+.dropdown-item:hover {
+  background: #fff1b8;
+  color: #ff4d4f;
+}
+.filter-btn {
+  padding: 10px 24px;
+  border-radius: 16px;
+  background: #f7f7fa;
+  border: none;
+  color: #222;
+  font-size: 16px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: background 0.2s, color 0.2s;
+}
+.filter-btn.active, .filter-btn:active {
+  background: #ff4d4f !important;
+  color: #fff !important;
+  box-shadow: 0 4px 16px rgba(255,77,79,0.10);
+}
+.icon-filter {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  background: url('data:image/svg+xml;utf8,<svg fill="%23222" viewBox="0 0 1024 1024" width="18" height="18" xmlns="http://www.w3.org/2000/svg"><path d="M128 192h768v64H128zm128 192h512v64H256zm128 192h256v64H384z"/></svg>') no-repeat center/contain;
+  vertical-align: middle;
+  margin-left: 4px;
+  transition: background 0.2s;
+}
+.filter-btn.active .icon-filter {
+  background: url('data:image/svg+xml;utf8,<svg fill="%23fff" viewBox="0 0 1024 1024" width="18" height="18" xmlns="http://www.w3.org/2000/svg"><path d="M128 192h768v64H128zm128 192h512v64H256zm128 192h256v64H384z"/></svg>') no-repeat center/contain;
+}
+.switch-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 12px;
+  font-size: 14px;
+  color: #aaa;
+  user-select: none;
+}
+.switch-label input[type="checkbox"] {
+  display: none;
+}
+.switch-slider {
+  width: 36px;
+  height: 20px;
+  background: #eee;
+  border-radius: 12px;
+  position: relative;
+  display: inline-block;
+  transition: background 0.2s;
+}
+.switch-label input[type="checkbox"]:checked + .switch-slider {
+  background: #ff4d4f;
+}
+.switch-slider:after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  border-radius: 50%;
+  transition: left 0.2s;
+}
+.switch-label input[type="checkbox"]:checked + .switch-slider:after {
+  left: 18px;
+}
+.switch-text {
+  margin-left: 4px;
+  color: #aaa;
+}
+.filter-panel-mask {
+  position: fixed;
+  left: 0; top: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.18);
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.filter-panel {
+  width: 100vw;
+  max-width: 600px;
+  background: #fff;
+  border-radius: 24px 24px 0 0;
+  padding: 32px 24px 18px 24px;
+  box-shadow: 0 -2px 24px rgba(0,0,0,0.10);
+  animation: slideUp 0.28s;
+}
+@keyframes slideUp {
+  from { transform: translateY(100%);}
+  to { transform: translateY(0);}
+}
+.filter-section {
+  margin-bottom: 24px;
+}
+.filter-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #222;
+  margin-bottom: 12px;
+}
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 18px;
+}
+.filter-chip {
+  padding: 10px 24px;
+  border-radius: 14px;
+  background: #f7f7fa;
+  border: none;
+  color: #222;
+  font-size: 16px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: background 0.18s, color 0.18s;
+}
+.filter-chip.selected {
+  background: #ff4d4f;
+  color: #fff;
+}
+.filter-panel-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 18px;
+}
+.filter-reset-btn {
+  flex: 1;
+  padding: 12px 0;
+  border-radius: 16px;
+  background: #f7f7fa;
+  border: none;
+  color: #888;
+  font-size: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-right: 12px;
+}
+.filter-confirm-btn {
+  flex: 2;
+  padding: 12px 0;
+  border-radius: 16px;
+  background: #ff4d4f;
+  border: none;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
 </style>
