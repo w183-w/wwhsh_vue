@@ -96,14 +96,19 @@
       <div class="service-type">
         <button
           class="service-btn"
-          :class="{ active: serviceType === 'takeout' }"
-          @click="serviceType = 'takeout'"
+          :class="{ active: selectedServiceType === '外卖上门' }"
+          @click="selectedServiceType = '外卖上门'"
         >外卖上门</button>
         <button
           class="service-btn"
-          :class="{ active: serviceType === 'group' }"
-          @click="serviceType = 'group'"
+          :class="{ active: selectedServiceType === '到店团购' }"
+          @click="selectedServiceType = '到店团购'"
         >到店团购</button>
+        <button
+          class="service-btn"
+          :class="{ active: selectedServiceType === '' }"
+          @click="selectedServiceType = ''"
+        >全部</button>
       </div>
       <!-- ========================= -->
       <!-- 筛选栏（排序/高返现/大牌等） -->
@@ -130,6 +135,10 @@
           <span class="switch-text">只看可抢</span>
         </label>
       </div>
+      <!-- ========================= -->
+      <!-- 服务类型筛选 -->
+      <!-- ========================= -->
+      <!-- 已删除 -->
       <!-- ========================= -->
       <!-- 大筛选弹窗（多条件多选） -->
       <!-- ========================= -->
@@ -177,19 +186,38 @@
           </div>
         </div>
       </div>
-      <!-- ========================= -->
-      <!-- 商家列表区（外卖/团购） -->
-      <!-- ========================= -->
-      <div class="shop-list" v-if="serviceType === 'takeout'" id="order">
-        <div class="shop-card">外卖商家1信息</div>
-        <div class="shop-card">外卖商家2信息</div>
-        <div class="shop-card">外卖商家3信息</div>
+      <!-- 商家列表区（只显示一块，根据顶部按钮切换内容） -->
+      <div class="shop-list" id="order">
+        <div v-if="filteredShops.length === 0" class="empty-state">
+          <p>暂无店铺</p>
+        </div>
+        <div v-else class="media-shop-list">
+          <div v-for="shop in filteredShops" :key="shop.id" class="media-shop-card">
+            <div class="media-shop-image">
+              <img v-if="shop.imageUrl" :src="getImageUrl(shop.imageUrl)" :alt="shop.name" @error="handleImageError">
+              <div v-else class="no-image">暂无图片</div>
+            </div>
+            <div class="media-shop-info">
+              <h4>{{ shop.name }}</h4>
+              <p class="description">{{ shop.description || '暂无描述' }}</p>
+              <div class="shop-details">
+                <span>平台：{{ shop.platform }}</span>
+                <span>名额：{{ shop.quota }}</span>
+                <span>返现规则：{{ shop.rebateRule }}</span>
+                <span>反馈要求：{{ shop.needFeedback ? '需要' : '不需要' }}</span>
+                <span v-if="shop.address">地址：{{ shop.address }}</span>
+                <span v-if="shop.highRebate" class="high-rebate">高返现</span>
+                <span v-if="shop.bigBrand" class="big-brand">大牌</span>
+                <span v-if="shop.types">类型：{{ shop.types }}</span>
+                <span v-if="shop.activityType">活动：{{ shop.activityType }}</span>
+                <span>商家ID：{{ shop.merchantId }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="shop-list" v-if="serviceType === 'group'">
-        <div class="shop-card">团购商家1信息</div>
-        <div class="shop-card">团购商家2信息</div>
-        <div class="shop-card">团购商家3信息</div>
-      </div>
+      <!-- 所有店铺展示区 -->
+      <!-- 已删除 -->
     </div>
   </div>
 </template>
@@ -236,7 +264,7 @@ export default {
         }
       },
       // 服务类型，外卖/团购切换
-      serviceType: 'takeout',
+      selectedServiceType: '', // 服务类型筛选
       // 时间轴当前高亮索引
       activeIdx: 0,
       // 快捷入口按钮数据
@@ -290,14 +318,15 @@ export default {
         onlyAvailable: false // 只看可抢
       },
       showFilterPanel: false, // 是否显示大筛选弹窗
-      categories: ['早餐', '正餐', '夜宵', '饮品', '甜品', '零售', '水果'], // 品类
+      categories: ['餐饮', '零售', '服务', '娱乐', '生活服务', '其他'], // 品类
       selectedCategories: [], // 已选品类
-      platforms: ['美团', '饿了么', '抖音', '京东秒送'], // 平台
+      platforms: ['美团', '饿了么', '抖音', '京东', '淘宝闪购'], // 平台
       selectedPlatforms: [], // 已选平台
-      activityTypes: ['晓晓霸王餐', '美团试吃官', '饿了么美食探'], // 活动类型
+      activityTypes: ['汪汪霸王餐', '美团试吃官', '饿了么美食探'], // 活动类型
       selectedActivityTypes: [], // 已选活动类型
       distances: ['1km内', '2km内', '3km内', '5km内'], // 距离
       selectedDistance: '', // 已选距离
+      allShops: []
     }
   },
   // =========================
@@ -308,6 +337,40 @@ export default {
     sortTypeLabel() {
       const found = this.sortTypes.find(i => i.value === this.sortType);
       return found ? found.label : '排序';
+    },
+    // 多条件筛选后的店铺列表
+    filteredShops() {
+      return this.allShops.filter(shop => {
+        // 平台筛选
+        if (this.selectedPlatforms.length && !this.selectedPlatforms.includes(shop.platform)) return false;
+        // 类型多选
+        if (this.selectedCategories.length) {
+          const shopTypes = (shop.types || '').split(',');
+          if (!this.selectedCategories.some(type => shopTypes.includes(type))) return false;
+        }
+        // 活动类型多选
+        if (this.selectedActivityTypes.length && !this.selectedActivityTypes.includes(shop.activityType)) return false;
+        // 服务类型
+        if (this.selectedServiceType && shop.serviceType !== this.selectedServiceType) return false;
+        // 高返现
+        if (this.filters.highRebate && !shop.highRebate) return false;
+        // 大牌
+        if (this.filters.brand && !shop.bigBrand) return false;
+        // 无需反馈
+        if (this.filters.noFeedback && shop.needFeedback) return false;
+        // 只看可抢（余量大于0）
+        if (this.filters.onlyAvailable && (!shop.quota || shop.quota <= 0)) return false;
+        // 其它筛选条件可继续补充
+        return true;
+      });
+    },
+    // 外卖店铺列表
+    takeoutShops() {
+      return this.filteredShops.filter(shop => shop.serviceType === '外卖上门');
+    },
+    // 团购店铺列表
+    groupBuyShops() {
+      return this.filteredShops.filter(shop => shop.serviceType === '到店团购');
     }
   },
   // =========================
@@ -315,6 +378,10 @@ export default {
   // =========================
   mounted() {
     // 这里可监听swiper事件等
+    this.loadAllShops()
+    
+    // 监听localStorage变化，实现实时推送
+    this.setupShopUpdateListener()
   },
   // =========================
   // 主要方法
@@ -397,6 +464,75 @@ export default {
     applyFilterPanel() {
       this.showFilterPanel = false;
       // 这里可以触发实际的筛选逻辑
+    },
+    async loadAllShops() {
+      try {
+        const response = await fetch('http://localhost:8000/api/shop/all')
+        if (response.ok) {
+          const result = await response.json()
+          this.allShops = result.data || []
+        } else {
+          this.allShops = []
+        }
+      } catch (e) {
+        this.allShops = []
+      }
+    },
+    
+    // 设置店铺更新监听器
+    setupShopUpdateListener() {
+      // 监听localStorage变化（跨页面通信）
+      window.addEventListener('storage', (event) => {
+        if (event.key === 'shopUpdateMessage') {
+          try {
+            const message = JSON.parse(event.newValue)
+            if (message && message.type === 'shop-update' && message.action === 'refresh') {
+              console.log('收到店铺更新通知，正在刷新数据...')
+              this.loadAllShops() // 重新加载店铺数据
+            }
+          } catch (error) {
+            console.error('解析店铺更新消息失败:', error)
+          }
+        }
+      })
+      
+      // 定期检查localStorage中的更新消息
+      setInterval(() => {
+        try {
+          const messageStr = localStorage.getItem('shopUpdateMessage')
+          if (messageStr) {
+            const message = JSON.parse(messageStr)
+            if (message && message.type === 'shop-update' && message.action === 'refresh') {
+              // 检查消息是否是最新的（5秒内）
+              if (Date.now() - message.timestamp < 5000) {
+                console.log('收到店铺更新通知，正在刷新数据...')
+                this.loadAllShops() // 重新加载店铺数据
+                // 清除消息，避免重复处理
+                localStorage.removeItem('shopUpdateMessage')
+              }
+            }
+          }
+        } catch (error) {
+          console.error('检查店铺更新消息失败:', error)
+        }
+      }, 1000) // 每秒检查一次
+    },
+    
+    getImageUrl(url) {
+      if (!url) {
+        return 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZjVmNWY1Ii8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzk5OSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZHk9Ii4zZW0iPuekuuS+i+WbvueJhzwvdGV4dD48L3N2Zz4=';
+      }
+      if (url.startsWith('http://') || url.startsWith('https://')) {
+        return url
+      }
+      if (url.startsWith('/')) {
+        return `http://localhost:8000${url}`
+      }
+      return `http://localhost:8000/${url}`
+    },
+    handleImageError(event) {
+      event.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZjVmNWY1Ii8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzk5OSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZHk9Ii4zZW0iPuekuuS+i+WbvueJhzwvdGV4dD48L3N2Zz4=';
+      event.target.onerror = null
     }
   }
 }
@@ -1008,5 +1144,152 @@ export default {
   font-size: 20px;
   font-weight: 600;
   cursor: pointer;
+}
+.all-shops-section {
+  margin-top: 60px;
+  padding-bottom: 40px;
+}
+.all-shops-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+}
+.shop-card {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+}
+.shop-image {
+  height: 180px;
+  background: #f5f5f5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.shop-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.no-image {
+  color: #999;
+  font-size: 14px;
+}
+.shop-info {
+  padding: 15px;
+}
+.shop-info h4 {
+  margin: 0 0 10px 0;
+  color: #333;
+}
+.shop-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.shop-details span {
+  background: #f0f0f0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #666;
+}
+.media-shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-bottom: 40px;
+}
+.media-shop-card {
+  display: flex;
+  align-items: flex-start;
+  background: #fff;
+  border: 1px solid #eee;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  padding: 18px 24px;
+  gap: 24px;
+}
+.media-shop-image {
+  width: 120px;
+  height: 120px;
+  background: #f5f5f5;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.media-shop-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.media-shop-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.media-shop-info h4 {
+  margin: 0 0 8px 0;
+  font-size: 20px;
+  color: #222;
+}
+.media-shop-info .description {
+  color: #666;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.media-shop-info .shop-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.media-shop-info .shop-details span {
+  background: #f0f0f0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #666;
+}
+
+/* 新增区域标题样式 */
+.shop-section {
+  margin-bottom: 40px;
+}
+
+.section-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 20px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #e74c3c;
+  position: relative;
+}
+
+.section-title::before {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 60px;
+  height: 2px;
+  background: #e74c3c;
+}
+
+.high-rebate {
+  background: #ff4d4f !important;
+  color: white !important;
+}
+
+.big-brand {
+  background: #1890ff !important;
+  color: white !important;
 }
 </style>
