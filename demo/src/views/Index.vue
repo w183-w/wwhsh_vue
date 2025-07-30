@@ -5,6 +5,7 @@
   <!-- 页面整体装饰与容器 -->
   <div class="index-bg-decor">
     <div class="index-container">
+
       <!-- ========================= -->
       <!-- 左侧竖向锚点导航栏（快速跳转各区块） -->
       <!-- ========================= -->
@@ -30,7 +31,7 @@
       <!-- 时间轴卡片区（平台特色入口） -->
       <!-- ========================= -->
       <div class="timeline-card-wrap">
-        <transition name="slide-fade" mode="out-in">
+        <transition name="fade" mode="out-in">
           <div class="timeline-card" :key="activeIdx">
             <div class="timeline-card-img">
               <img :src="quickBtns[activeIdx].bigImg" alt="平台大图" />
@@ -97,17 +98,17 @@
         <button
           class="service-btn"
           :class="{ active: selectedServiceType === '外卖上门' }"
-          @click="selectedServiceType = '外卖上门'"
+          @click="selectServiceType('外卖上门')"
         >外卖上门</button>
         <button
           class="service-btn"
           :class="{ active: selectedServiceType === '到店团购' }"
-          @click="selectedServiceType = '到店团购'"
+          @click="selectServiceType('到店团购')"
         >到店团购</button>
         <button
           class="service-btn"
           :class="{ active: selectedServiceType === '' }"
-          @click="selectedServiceType = ''"
+          @click="selectServiceType('')"
         >全部</button>
       </div>
       <!-- ========================= -->
@@ -174,7 +175,11 @@
           <!-- 距离筛选 -->
           <div class="filter-section">
             <div class="filter-title">距离</div>
-            <div class="filter-group">
+            <div v-if="!hasUserLocation" class="location-tip">
+              <span class="tip-text">请先设置您的位置以使用距离筛选</span>
+              <button class="set-location-btn" @click="goToLocationSetting">设置位置</button>
+            </div>
+            <div v-else class="filter-group">
               <button v-for="item in distances" :key="item" class="filter-chip" :class="{selected: selectedDistance === item}" @click="selectDistance(item)">
                 {{ item }}
               </button>
@@ -188,11 +193,11 @@
       </div>
       <!-- 商家列表区（只显示一块，根据顶部按钮切换内容） -->
       <div class="shop-list" id="order">
-        <div v-if="filteredShops.length === 0" class="empty-state">
+        <div v-if="finalFilteredShops.length === 0" class="empty-state">
           <p>暂无店铺</p>
         </div>
         <div v-else class="media-shop-list">
-          <div v-for="shop in filteredShops" :key="shop.id" class="media-shop-card">
+          <div v-for="shop in finalFilteredShops" :key="shop.id" class="media-shop-card">
             <div class="media-shop-image">
               <img v-if="shop.imageUrl" :src="getImageUrl(shop.imageUrl)" :alt="shop.name" @error="handleImageError">
               <div v-else class="no-image">暂无图片</div>
@@ -206,11 +211,7 @@
                 <span>返现规则：{{ shop.rebateRule }}</span>
                 <span>反馈要求：{{ shop.needFeedback ? '需要' : '不需要' }}</span>
                 <span v-if="shop.address">地址：{{ shop.address }}</span>
-                <span v-if="shop.highRebate" class="high-rebate">高返现</span>
-                <span v-if="shop.bigBrand" class="big-brand">大牌</span>
-                <span v-if="shop.types">类型：{{ shop.types }}</span>
-                <span v-if="shop.activityType">活动：{{ shop.activityType }}</span>
-                <span>商家ID：{{ shop.merchantId }}</span>
+                <span v-if="shop.distance" class="distance-info">距离：{{ shop.distance }}</span>
               </div>
             </div>
           </div>
@@ -218,6 +219,10 @@
       </div>
       <!-- 所有店铺展示区 -->
       <!-- 已删除 -->
+      <div class="address-manage-entry">
+        <button @click="showAddressDialog = true">管理收货地址</button>
+      </div>
+      <address-dialog v-if="showAddressDialog" @close="showAddressDialog = false" />
     </div>
   </div>
 </template>
@@ -226,9 +231,13 @@
 // 组件逻辑与数据
 // =========================
 <script>
+import AddressDialog from '../components/AddressDialog.vue';
 export default {
   // 首页页面组件
-  data () {
+  components: {
+    AddressDialog,
+  },
+  data() {
     return {
       // 轮播图图片列表
       images: [
@@ -324,9 +333,13 @@ export default {
       selectedPlatforms: [], // 已选平台
       activityTypes: ['汪汪霸王餐', '美团试吃官', '饿了么美食探'], // 活动类型
       selectedActivityTypes: [], // 已选活动类型
-      distances: ['1km内', '2km内', '3km内', '5km内'], // 距离
+      distances: ['1km内', '2km内', '3km内', '5km内', '5km以上'], // 距离
       selectedDistance: '', // 已选距离
-      allShops: []
+      allShops: [],
+      finalFilteredShops: [], // 最终筛选后的店铺（包含距离筛选）
+      lastLocationKey: '', // 上次的位置键值，用于检测地址变化
+      showAddressDialog: false,
+      distanceCache: new Map(), // 添加距离缓存
     }
   },
   // =========================
@@ -360,7 +373,8 @@ export default {
         if (this.filters.noFeedback && shop.needFeedback) return false;
         // 只看可抢（余量大于0）
         if (this.filters.onlyAvailable && (!shop.quota || shop.quota <= 0)) return false;
-        // 其它筛选条件可继续补充
+        // 距离筛选（暂时禁用，因为需要异步获取位置）
+        // 距离筛选将在applyFilterPanel方法中处理
         return true;
       });
     },
@@ -371,18 +385,66 @@ export default {
     // 团购店铺列表
     groupBuyShops() {
       return this.filteredShops.filter(shop => shop.serviceType === '到店团购');
+    },
+    
+    // 检查用户是否有位置信息
+    hasUserLocation() {
+      const userLocation = localStorage.getItem('userLocation');
+      if (!userLocation) return false;
+      
+      try {
+        const locationData = JSON.parse(userLocation);
+        return !!(locationData.latitude && locationData.longitude);
+      } catch (error) {
+        return false;
+      }
+    }
+  },
+  // =========================
+  // 监听器
+  // =========================
+  watch: {
+    // 监听"只看可抢"开关变化
+    'filters.onlyAvailable': function(newVal, oldVal) {
+      if (newVal !== oldVal) {
+        this.applyFilterPanel();
+      }
     }
   },
   // =========================
   // 生命周期钩子
   // =========================
-  mounted() {
+  async mounted() {
     // 这里可监听swiper事件等
-    this.loadAllShops()
+    await this.loadAllShops()
+    
+    // 调试：检查当前位置信息
+    console.log('=== 页面初始化调试信息 ===');
+    const currentLocation = localStorage.getItem('currentLocation');
+    const userLocation = localStorage.getItem('userLocation');
+    console.log('localStorage中的currentLocation:', currentLocation);
+    console.log('localStorage中的userLocation:', userLocation);
+    
+    // 初始化距离计算
+    await this.applyFilterPanel()
     
     // 监听localStorage变化，实现实时推送
     this.setupShopUpdateListener()
+    
+    // 监听地址变化事件
+    this.setupAddressChangeListener()
+    
+    // 自动获取用户位置（已移到App.vue中）
+    // this.getCurrentLocation()
   },
+  
+  // 组件销毁前清理
+  beforeDestroy() {
+    // 移除地址变化监听器
+    window.removeEventListener('addressChanged', this.handleAddressChange);
+    console.log('地址变化监听器已移除');
+  },
+  
   // =========================
   // 主要方法
   // =========================
@@ -426,10 +488,12 @@ export default {
     selectSortType(val) {
       this.sortType = val;
       this.showSortDropdown = false;
+      this.applyFilterPanel(); // 点击后立即触发筛选更新
     },
     // 切换筛选项
     toggleFilter(key) {
       this.filters[key] = !this.filters[key];
+      this.applyFilterPanel(); // 点击后立即触发筛选更新
     },
     // 多选品类
     toggleCategory(item) {
@@ -452,6 +516,7 @@ export default {
     // 单选距离
     selectDistance(item) {
       this.selectedDistance = item;
+      this.applyFilterPanel(); // 点击后立即触发筛选更新
     },
     // 重置筛选弹窗
     resetFilterPanel() {
@@ -461,9 +526,120 @@ export default {
       this.selectedDistance = '';
     },
     // 应用筛选条件
-    applyFilterPanel() {
+    async applyFilterPanel() {
       this.showFilterPanel = false;
-      // 这里可以触发实际的筛选逻辑
+      
+      // 获取当前选择的位置
+      const currentLocation = this.getCurrentSelectedLocation();
+      console.log('applyFilterPanel - 当前选择的位置:', currentLocation);
+      
+      // 重新应用所有筛选条件
+      let shops = this.allShops.filter(shop => {
+        // 平台筛选
+        if (this.selectedPlatforms.length && !this.selectedPlatforms.includes(shop.platform)) return false;
+        // 类型多选
+        if (this.selectedCategories.length) {
+          const shopTypes = (shop.types || '').split(',');
+          if (!this.selectedCategories.some(type => shopTypes.includes(type))) return false;
+        }
+        // 活动类型多选
+        if (this.selectedActivityTypes.length && !this.selectedActivityTypes.includes(shop.activityType)) return false;
+        // 服务类型
+        if (this.selectedServiceType && shop.serviceType !== this.selectedServiceType) return false;
+        // 高返现
+        if (this.filters.highRebate && !shop.highRebate) return false;
+        // 大牌
+        if (this.filters.brand && !shop.bigBrand) return false;
+        // 无需反馈
+        if (this.filters.noFeedback && shop.needFeedback) return false;
+        // 只看可抢（余量大于0）
+        if (this.filters.onlyAvailable && (!shop.quota || shop.quota <= 0)) return false;
+        
+        return true;
+      });
+      
+      // 距离计算和筛选
+      if (currentLocation && currentLocation.address) {
+        console.log('开始计算距离，用户地址:', currentLocation.address);
+        const shopsWithDistance = [];
+        
+        for (const shop of shops) {
+          if (shop.address) {
+            console.log(`计算店铺 ${shop.name} 的距离，店铺地址: ${shop.address}`);
+            // 只使用高德API计算距离
+            const distance = await this.calculateDistanceWithAddress(currentLocation.address, shop.address);
+            
+            if (distance !== null) {
+              // 设置店铺距离显示
+              if (distance < 1) {
+                shop.distance = `${(distance * 1000).toFixed(0)}m`;
+              } else {
+                shop.distance = `${distance.toFixed(1)}km`;
+              }
+              console.log(`店铺 ${shop.name} 距离计算完成: ${shop.distance}`);
+              
+              // 距离筛选
+              let shouldInclude = true;
+              if (this.selectedDistance) {
+                if (this.selectedDistance.includes('km内')) {
+                  const maxDistance = parseInt(this.selectedDistance.replace('km内', ''));
+                  if (distance > maxDistance) shouldInclude = false;
+                } else if (this.selectedDistance.includes('km以上')) {
+                  const minDistance = parseInt(this.selectedDistance.replace('km以上', ''));
+                  if (distance < minDistance) shouldInclude = false;
+                }
+              }
+              
+              if (shouldInclude) {
+                shopsWithDistance.push(shop);
+              }
+            } else {
+              // 如果高德API计算失败，显示距离计算中
+              shop.distance = '距离计算中...';
+              shopsWithDistance.push(shop);
+            }
+          } else {
+            // 如果店铺没有地址，显示距离计算中
+            shop.distance = '距离计算中...';
+            shopsWithDistance.push(shop);
+          }
+        }
+        
+        shops = shopsWithDistance;
+      }
+      
+      // 排序
+      if (this.sortType === 'distance' && currentLocation && currentLocation.address) {
+        shops = shops.slice().sort((a, b) => {
+          // 提取距离数值进行排序
+          const getDistanceNum = (distanceStr) => {
+            if (!distanceStr || distanceStr === '距离计算中...') return Infinity;
+            if (distanceStr.includes('m')) {
+              return parseFloat(distanceStr.replace('m', '')) / 1000;
+            } else if (distanceStr.includes('km')) {
+              return parseFloat(distanceStr.replace('km', ''));
+            }
+            return Infinity;
+          };
+          
+          const distanceA = getDistanceNum(a.distance);
+          const distanceB = getDistanceNum(b.distance);
+          return distanceA - distanceB;
+        });
+      } else if (this.sortType === 'rebate') {
+        shops = shops.slice().sort((a, b) => {
+          // 返现规则字段可能是百分比或金额，简单处理
+          const getNum = v => {
+            if (!v) return 0;
+            if (v.includes('%')) return parseFloat(v);
+            return parseFloat(v.replace(/[^\d.]/g, ''));
+          };
+          return getNum(b.rebateRule) - getNum(a.rebateRule);
+        });
+      }
+      
+      this.finalFilteredShops = shops;
+      console.log('筛选完成，最终店铺数量:', this.finalFilteredShops.length);
     },
     async loadAllShops() {
       try {
@@ -471,51 +647,23 @@ export default {
         if (response.ok) {
           const result = await response.json()
           this.allShops = result.data || []
+          // 初始化finalFilteredShops
+          this.finalFilteredShops = [...this.allShops]
         } else {
+          console.log('后端服务不可用')
           this.allShops = []
+          this.finalFilteredShops = []
         }
       } catch (e) {
+        console.log('加载店铺数据失败')
         this.allShops = []
+        this.finalFilteredShops = []
       }
     },
     
     // 设置店铺更新监听器
     setupShopUpdateListener() {
-      // 监听localStorage变化（跨页面通信）
-      window.addEventListener('storage', (event) => {
-        if (event.key === 'shopUpdateMessage') {
-          try {
-            const message = JSON.parse(event.newValue)
-            if (message && message.type === 'shop-update' && message.action === 'refresh') {
-              console.log('收到店铺更新通知，正在刷新数据...')
-              this.loadAllShops() // 重新加载店铺数据
-            }
-          } catch (error) {
-            console.error('解析店铺更新消息失败:', error)
-          }
-        }
-      })
-      
-      // 定期检查localStorage中的更新消息
-      setInterval(() => {
-        try {
-          const messageStr = localStorage.getItem('shopUpdateMessage')
-          if (messageStr) {
-            const message = JSON.parse(messageStr)
-            if (message && message.type === 'shop-update' && message.action === 'refresh') {
-              // 检查消息是否是最新的（5秒内）
-              if (Date.now() - message.timestamp < 5000) {
-                console.log('收到店铺更新通知，正在刷新数据...')
-                this.loadAllShops() // 重新加载店铺数据
-                // 清除消息，避免重复处理
-                localStorage.removeItem('shopUpdateMessage')
-              }
-            }
-          }
-        } catch (error) {
-          console.error('检查店铺更新消息失败:', error)
-        }
-      }, 1000) // 每秒检查一次
+      // 简单版本，暂时不处理复杂的更新逻辑
     },
     
     getImageUrl(url) {
@@ -533,6 +681,198 @@ export default {
     handleImageError(event) {
       event.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZjVmNWY1Ii8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzk5OSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZHk9Ii4zZW0iPuekuuS+i+WbvueJhzwvdGV4dD48L3N2Zz4=';
       event.target.onerror = null
+    },
+
+
+    
+    // 简单的距离计算方法
+    calculateDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371; // 地球半径，单位公里
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      const distance = R * c; // 距离，单位公里
+      return distance;
+    },
+    
+    // 使用高德API计算距离
+    async calculateDistanceWithAddress(userAddress, shopAddress) {
+      try {
+        console.log('使用高德API计算距离:', userAddress, '->', shopAddress);
+        
+        const cacheKey = `${userAddress}-${shopAddress}`;
+        if (this.distanceCache.has(cacheKey)) {
+          console.log(`从缓存加载距离: ${cacheKey}`);
+          return this.distanceCache.get(cacheKey);
+        }
+
+        // 添加重试机制
+        const maxRetries = 3;
+        let lastError = null;
+        
+        for (let attempt = 1; attempt <= maxRetries; attempt++) {
+          try {
+            console.log(`距离计算尝试 ${attempt}/${maxRetries}`);
+            
+            const response = await fetch('http://localhost:8000/api/location/calculate-distance-by-address', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                address1: userAddress,
+                address2: shopAddress
+              })
+            });
+            
+            if (response.ok) {
+              const result = await response.json();
+              console.log('距离计算API响应:', result);
+              
+              if (result.success) {
+                console.log(`距离计算成功: ${result.distance}km`);
+                this.distanceCache.set(cacheKey, result.distance);
+                return result.distance;
+              } else {
+                console.error(`距离计算失败: ${result.message}`);
+                lastError = result.message;
+                
+                // 如果是并发限制错误，等待后重试
+                if (result.message && result.message.includes('CUQPS_HAS_EXCEEDED_THE_LIMIT')) {
+                  if (attempt < maxRetries) {
+                    const delay = 1000 * attempt; // 递增延迟
+                    console.log(`遇到并发限制，等待 ${delay}ms 后重试...`);
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    continue;
+                  }
+                }
+                
+                // 其他错误不重试
+                break;
+              }
+            } else {
+              const errorText = await response.text();
+              console.error(`距离计算API错误 (${response.status}):`, errorText);
+              lastError = `HTTP ${response.status}: ${errorText}`;
+              
+              if (attempt < maxRetries) {
+                const delay = 500 * attempt;
+                console.log(`HTTP错误，等待 ${delay}ms 后重试...`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+                continue;
+              }
+            }
+          } catch (error) {
+            console.error(`距离计算异常 (尝试 ${attempt}/${maxRetries}):`, error);
+            lastError = error.message;
+            
+            if (attempt < maxRetries) {
+              const delay = 500 * attempt;
+              console.log(`异常错误，等待 ${delay}ms 后重试...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+              continue;
+            }
+          }
+        }
+        
+        // 所有重试都失败了
+        console.error('距离计算最终失败:', lastError);
+        this.distanceCache.set(cacheKey, null);
+        return null;
+        
+      } catch (error) {
+        console.error('距离计算异常:', error);
+        const cacheKey = `${userAddress}-${shopAddress}`;
+        this.distanceCache.set(cacheKey, null);
+        return null;
+      }
+    },
+    
+    // 跳转到位置设置
+    goToLocationSetting() {
+      this.showFilterPanel = false;
+      // 触发App.vue中的位置选择模态框
+      window.dispatchEvent(new CustomEvent('openLocationModal'));
+    },
+    
+    // 获取当前选择的地址位置信息
+    getCurrentSelectedLocation() {
+      try {
+        // 优先从localStorage获取当前选择的位置
+        const currentLocation = localStorage.getItem('currentLocation');
+        if (currentLocation) {
+          const locationData = JSON.parse(currentLocation);
+          console.log('获取到当前选择的位置:', locationData);
+          return locationData;
+        }
+        
+        // 如果没有当前选择的位置，尝试从localStorage获取用户位置
+        const userLocation = localStorage.getItem('userLocation');
+        if (userLocation) {
+          const locationData = JSON.parse(userLocation);
+          console.log('获取到用户位置:', locationData);
+          return locationData;
+        }
+        
+        // 如果都没有，返回默认位置
+        const defaultLocation = {
+          address: '浙江省杭州市上城区',
+          latitude: 30.2741,
+          longitude: 120.1551
+        };
+        console.log('使用默认位置:', defaultLocation);
+        return defaultLocation;
+        
+      } catch (error) {
+        console.error('获取当前选择位置失败:', error);
+        // 返回默认位置
+        return {
+          address: '浙江省杭州市上城区',
+          latitude: 30.2741,
+          longitude: 120.1551
+        };
+      }
+    },
+    
+    // 设置地址变化监听器
+    setupAddressChangeListener() {
+      // 移除可能存在的旧监听器
+      window.removeEventListener('addressChanged', this.handleAddressChange);
+      
+      // 添加新的监听器
+      window.addEventListener('addressChanged', this.handleAddressChange);
+      
+      console.log('地址变化监听器已设置');
+    },
+    
+    // 处理地址变化的方法
+    async handleAddressChange() {
+      console.log('检测到地址变化，重新计算距离...');
+      
+      // 清理距离缓存
+      this.distanceCache.clear();
+      
+      // 等待一下确保localStorage已更新
+      await new Promise(resolve => setTimeout(resolve, 100));
+      
+      // 重新应用筛选条件，更新距离
+      await this.applyFilterPanel();
+      
+      // 强制更新视图
+      this.$forceUpdate();
+      
+      console.log('地址变化处理完成');
+    },
+    
+    // 选择服务类型
+    selectServiceType(type) {
+      this.selectedServiceType = type;
+      this.applyFilterPanel(); // 点击后立即触发筛选更新
     }
   }
 }
@@ -566,17 +906,11 @@ export default {
   border-radius: 24px;
   box-shadow: 0 6px 24px rgba(0,0,0,0.12);
 }
-.slide-fade-enter-active, .slide-fade-leave-active {
-  transition: all 0.4s cubic-bezier(.55,0,.1,1);
-  width: 100%;
+.fade-enter-active, .fade-leave-active {
+  transition: opacity 0.3s ease;
 }
-.slide-fade-enter {
+.fade-enter, .fade-leave-to {
   opacity: 0;
-  transform: translateX(60px);
-}
-.slide-fade-leave-to {
-  opacity: 0;
-  transform: translateX(-60px);
 }
 .timeline-card-wrap {
   width: 800px;
@@ -1258,6 +1592,45 @@ export default {
   color: #666;
 }
 
+.distance-info {
+  background: #fff2f0 !important;
+  color: #ff4d4f !important;
+  font-weight: 500;
+  border: 1px solid #ffccc7;
+}
+
+.location-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: #fff7e6;
+  border: 1px solid #ffd591;
+  border-radius: 6px;
+  margin-top: 8px;
+}
+
+.tip-text {
+  font-size: 12px;
+  color: #d46b08;
+}
+
+.set-location-btn {
+  background: #ff4d4f;
+  color: white;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.2s;
+  align-self: flex-start;
+}
+
+.set-location-btn:hover {
+  background: #ff7875;
+}
+
 /* 新增区域标题样式 */
 .shop-section {
   margin-bottom: 40px;
@@ -1292,4 +1665,6 @@ export default {
   background: #1890ff !important;
   color: white !important;
 }
+
+
 </style>

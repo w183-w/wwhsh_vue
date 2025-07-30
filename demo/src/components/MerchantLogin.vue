@@ -108,79 +108,144 @@ export default {
 // =========================
 <style scoped>
 .login-container {
-  width: 300px;
-  margin: 100px auto;
-  padding: 30px;
-  border: 1px solid #eee;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px #f0f1f2;
+  width: 100%;
+  max-width: 500px;
+  margin: 0 auto;
+  padding: 40px;
   background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  min-height: 400px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
+
+h2 {
+  margin: 0 0 30px 0;
+  font-size: 24px;
+  font-weight: 600;
+  color: #2c3e50;
+  text-align: center;
+}
+
 .form-group {
-  margin-bottom: 15px;
+  margin-bottom: 20px;
 }
+
 label {
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: 8px;
   font-size: 14px;
+  font-weight: 500;
+  color: #495057;
 }
+
 input {
   width: 100%;
-  padding: 8px;
+  padding: 12px 16px;
   box-sizing: border-box;
-  border: 1px solid #ddd;
-  border-radius: 4px;
+  border: 2px solid #e9ecef;
+  border-radius: 8px;
+  font-size: 16px;
+  transition: all 0.3s ease;
+  background: #fff;
 }
+
+input:focus {
+  outline: none;
+  border-color: #d32f2f;
+  box-shadow: 0 0 0 3px rgba(211, 47, 47, 0.1);
+}
+
 input:disabled {
-  background-color: #f5f5f5;
+  background-color: #f8f9fa;
   cursor: not-allowed;
+  opacity: 0.6;
 }
+
 .btn-group {
   display: flex;
-  justify-content: space-between;
-  margin-top: 10px;
-  gap: 10px;
+  gap: 12px;
+  margin-top: 30px;
 }
+
 button {
-  flex: 1;
-  padding: 8px 0;
-  background: #42b983;
+  flex: 2;
+  padding: 12px 0;
+  background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%);
   color: #fff;
   border: none;
-  border-radius: 4px;
+  border-radius: 8px;
   font-size: 16px;
+  font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 12px rgba(211, 47, 47, 0.3);
 }
+
+button:hover:enabled {
+  background: linear-gradient(135deg, #b71c1c 0%, #8e0000 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(211, 47, 47, 0.4);
+}
+
 button:disabled {
   background: #ccc;
   cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
-button:hover:enabled {
-  background: #369870;
-}
+
 .register-btn {
+  flex: 1;
   background: #fff;
-  color: #42b983;
-  border: 1px solid #42b983;
+  color: #d32f2f;
+  border: 2px solid #d32f2f;
 }
+
 .register-btn:hover:enabled {
-  background: #f0f9f4;
+  background: #d32f2f;
+  color: #fff;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(211, 47, 47, 0.3);
 }
+
+.register-btn:disabled {
+  border-color: #ccc;
+  color: #ccc;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
 .message {
-  margin-top: 15px;
-  padding: 5px;
+  margin-top: 20px;
+  padding: 12px 16px;
   text-align: center;
   font-size: 14px;
+  border-radius: 8px;
+  font-weight: 500;
 }
+
 .message.success {
-  color: #42b983;
-  background-color: #f0f9f4;
-  border: 1px solid #e6f7ef;
+  color: #2e7d32;
+  background-color: #e8f5e8;
+  border: 1px solid #c8e6c9;
 }
+
 .message.error {
-  color: #f56c6c;
-  background-color: #fef0f0;
-  border: 1px solid #fee2e2;
+  color: #d32f2f;
+  background-color: #ffebee;
+  border: 1px solid #ffcdd2;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .login-container {
+    max-width: 100%;
+    margin: 20px;
+    padding: 30px 20px;
+  }
 }
 </style> 

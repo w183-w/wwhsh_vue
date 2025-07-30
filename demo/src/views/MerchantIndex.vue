@@ -142,15 +142,87 @@
 
           <div class="form-group">
             <label for="shopAddress">店铺地址 *</label>
-            <input 
-              id="shopAddress"
-              v-model="newShop.address" 
-              type="text" 
-              required
-              placeholder="请输入店铺地址"
-            >
-            <button type="button" @click="getLocation" class="location-btn">获取当前位置</button>
+                <div class="address-selector">
+                                    <!-- 搜索输入框 -->
+                  <div class="search-input-wrapper">
+              <input 
+                      v-model="searchKeyword" 
+                      placeholder="输入地址关键词，如：餐厅、商场、小区等"
+                      class="form-input search-input"
+                      @input="onSearchInput"
+                      @focus="showSearchResults = true"
+                      @blur="handleSearchBlur"
+                    />
+                  </div>
+                  <!-- 显示选中的地址 -->
+                  <div v-if="newShop.address" class="selected-address-display">
+                    <span class="selected-address-text">{{ newShop.address }}</span>
+                  </div>
+              
+              <!-- 搜索建议列表 -->
+              <div v-if="showSearchResults && searchSuggestions.length > 0" class="search-suggestions">
+                <div class="suggestions-header">
+                  <span>搜索结果</span>
+                  <span class="suggestions-count">{{ searchSuggestions.length }}个结果</span>
+                </div>
+                <div 
+                  v-for="suggestion in searchSuggestions" 
+                  :key="suggestion.id"
+                  class="suggestion-item"
+                  @click="selectSuggestion(suggestion)"
+                >
+                  <div class="suggestion-content">
+                    <div class="suggestion-title">{{ suggestion.title }}</div>
+                    <div class="suggestion-address">{{ suggestion.address }}</div>
+                    <div class="suggestion-type">{{ suggestion.type }}</div>
+            </div>
+            </div>
           </div>
+
+              <!-- 当前定位选项 -->
+              <div 
+                v-if="showSearchResults && searchKeyword.length < 2" 
+                class="current-location-option"
+                :class="locationStatus"
+                @click="locationStatus !== 'loading' && getCurrentLocation()"
+              >
+                <div class="option-content">
+                  <div class="option-title">
+                    <span v-if="locationStatus === 'loading'">正在获取位置...</span>
+                    <span v-else-if="locationStatus === 'success'">位置获取成功</span>
+                    <span v-else-if="locationStatus === 'error'">定位失败</span>
+                    <span v-else>使用当前位置</span>
+                  </div>
+                  <div class="option-desc">
+                    <span v-if="locationStatus === 'loading'">请稍候，正在获取您的位置</span>
+                    <span v-else-if="locationStatus === 'success'">已自动填入当前位置</span>
+                    <span v-else-if="locationStatus === 'error'">{{ locationError }}</span>
+                    <span v-else>自动获取您当前所在位置</span>
+                  </div>
+                </div>
+                </div>
+                
+              <!-- 无搜索结果提示 -->
+              <div v-if="showSearchResults && searchKeyword.length >= 2 && searchSuggestions.length === 0 && !isSearching" class="no-results">
+                <div class="no-results-content">
+                  <div class="no-results-title">未找到相关地址</div>
+                  <div class="no-results-desc">请尝试其他关键词或使用地图选择</div>
+                      </div>
+                    </div>
+              
+              <!-- 搜索中提示 -->
+              <div v-if="isSearching" class="searching-indicator">
+                <div class="searching-content">
+                  <div class="searching-text">正在搜索...</div>
+                  </div>
+                </div>
+              </div>
+            <div v-if="newShop.latitude && newShop.longitude" class="coordinates-info">
+              坐标: {{ newShop.latitude.toFixed(6) }}, {{ newShop.longitude.toFixed(6) }}
+            </div>
+          </div>
+
+          
 
           <div class="form-group">
             <label for="shopHighRebate">是否高返现</label>
@@ -300,15 +372,83 @@
 
           <div class="form-group">
             <label for="editShopAddress">店铺地址 *</label>
-            <input 
-              id="editShopAddress"
-              v-model="editingShop.address" 
-              type="text" 
-              required
-              placeholder="请输入店铺地址"
-            >
-            <button type="button" @click="getEditLocation" class="location-btn">获取当前位置</button>
+            <div class="address-selector">
+                                <!-- 搜索输入框 -->
+                  <div class="search-input-wrapper">
+              <input 
+                      v-model="editSearchKeyword" 
+                      placeholder="输入地址关键词，如：餐厅、商场、小区等"
+                      class="form-input search-input"
+                      @input="onEditSearchInput"
+                      @focus="showEditSearchResults = true"
+                      @blur="handleEditSearchBlur"
+                    />
+                  </div>
+              
+              <!-- 搜索建议列表 -->
+              <div v-if="showEditSearchResults && editSearchSuggestions.length > 0" class="search-suggestions">
+                <div class="suggestions-header">
+                  <span>搜索结果</span>
+                  <span class="suggestions-count">{{ editSearchSuggestions.length }}个结果</span>
+                </div>
+                <div 
+                  v-for="suggestion in editSearchSuggestions" 
+                  :key="suggestion.id"
+                  class="suggestion-item"
+                  @click="selectEditSuggestion(suggestion)"
+                >
+                  <div class="suggestion-content">
+                    <div class="suggestion-title">{{ suggestion.title }}</div>
+                    <div class="suggestion-address">{{ suggestion.address }}</div>
+                    <div class="suggestion-type">{{ suggestion.type }}</div>
+            </div>
+            </div>
           </div>
+
+              <!-- 当前定位选项 -->
+              <div 
+                v-if="showEditSearchResults && editSearchKeyword.length < 2" 
+                class="current-location-option"
+                :class="editLocationStatus"
+                @click="editLocationStatus !== 'loading' && getEditCurrentLocation()"
+              >
+                <div class="option-content">
+                  <div class="option-title">
+                    <span v-if="editLocationStatus === 'loading'">正在获取位置...</span>
+                    <span v-else-if="editLocationStatus === 'success'">位置获取成功</span>
+                    <span v-else-if="editLocationStatus === 'error'">定位失败</span>
+                    <span v-else>使用当前位置</span>
+                  </div>
+                  <div class="option-desc">
+                    <span v-if="editLocationStatus === 'loading'">请稍候，正在获取您的位置</span>
+                    <span v-else-if="editLocationStatus === 'success'">已自动填入当前位置</span>
+                    <span v-else-if="editLocationStatus === 'error'">{{ editLocationError }}</span>
+                    <span v-else>自动获取您当前所在位置</span>
+                  </div>
+                </div>
+                </div>
+                
+              <!-- 无搜索结果提示 -->
+              <div v-if="showEditSearchResults && editSearchKeyword.length >= 2 && editSearchSuggestions.length === 0 && !isEditSearching" class="no-results">
+                <div class="no-results-content">
+                  <div class="no-results-title">未找到相关地址</div>
+                  <div class="no-results-desc">请尝试其他关键词或使用地图选择</div>
+                      </div>
+                    </div>
+              
+              <!-- 搜索中提示 -->
+              <div v-if="isEditSearching" class="searching-indicator">
+                <div class="searching-content">
+                  <div class="searching-text">正在搜索...</div>
+                  </div>
+                </div>
+              </div>
+            <div v-if="editingShop.latitude && editingShop.longitude" class="coordinates-info">
+              坐标: {{ editingShop.latitude.toFixed(6) }}, {{ editingShop.longitude.toFixed(6) }}
+            </div>
+          </div>
+
+          
 
           <div class="form-group">
             <label for="editShopHighRebate">是否高返现</label>
@@ -393,7 +533,9 @@ export default {
         bigBrand: false,
         selectedTypes: [],
         activityType: '',
-        serviceType: ''
+        serviceType: '',
+        latitude: null,
+        longitude: null
       },
       showEditShopModal: false,
       editingShop: {
@@ -410,10 +552,39 @@ export default {
         bigBrand: false,
         selectedTypes: [],
         activityType: '',
-        serviceType: ''
+        serviceType: '',
+        latitude: null,
+        longitude: null
       },
       editImagePreview: null,
-      shopTypes: ['餐饮', '零售', '服务', '娱乐', '生活服务', '其他']
+      shopTypes: ['餐饮', '零售', '服务', '娱乐', '生活服务', '其他'],
+      // 新增店铺地址选择相关数据
+      searchKeyword: '',
+      searchSuggestions: [],
+      showSearchResults: false,
+      isSearching: false,
+      locationStatus: 'idle', // 定位状态：idle, loading, success, error
+      locationError: null,
+      searchTimeout: null,
+      
+      // 编辑店铺地址选择相关数据
+      editSearchKeyword: '',
+      editSearchSuggestions: [],
+      showEditSearchResults: false,
+      isEditSearching: false,
+      editLocationStatus: 'idle',
+      editLocationError: null,
+      editSearchTimeout: null,
+      
+      // 旧的地址选择数据（保留兼容性）
+      showMapModal: false,
+      mapSearchAddress: '',
+      tempLatitude: null,
+      tempLongitude: null,
+      showEditMapModal: false,
+      editMapSearchAddress: '',
+      editTempLatitude: null,
+      editTempLongitude: null
     }
   },
   mounted() {
@@ -543,9 +714,18 @@ export default {
         bigBrand: false,
         selectedTypes: [],
         activityType: '',
-        serviceType: ''
+        serviceType: '',
+        latitude: null,
+        longitude: null
       }
       this.imagePreview = null
+      // 重置地址选择相关数据
+      this.searchKeyword = ''
+      this.searchSuggestions = []
+      this.showSearchResults = false
+      this.isSearching = false
+      this.locationStatus = 'idle'
+      this.locationError = null
     },
 
     getLocation() {
@@ -555,6 +735,8 @@ export default {
             const latitude = position.coords.latitude;
             const longitude = position.coords.longitude;
             this.newShop.address = `${latitude},${longitude}`;
+            this.newShop.latitude = latitude;
+            this.newShop.longitude = longitude;
             console.log('当前位置:', this.newShop.address);
           },
           (error) => {
@@ -574,6 +756,8 @@ export default {
             const latitude = position.coords.latitude;
             const longitude = position.coords.longitude;
             this.editingShop.address = `${latitude},${longitude}`;
+            this.editingShop.latitude = latitude;
+            this.editingShop.longitude = longitude;
             console.log('当前位置:', this.editingShop.address);
           },
           (error) => {
@@ -616,8 +800,17 @@ export default {
       this.editingShop = { 
         ...shop,
         selectedTypes: shop.types ? shop.types.split(',') : [], // 将逗号分隔字符串转为数组
-        serviceType: shop.serviceType || '' // 将服务类型从逗号分隔字符串转为单个值
+        serviceType: shop.serviceType || '', // 将服务类型从逗号分隔字符串转为单个值
+        latitude: shop.latitude || null,
+        longitude: shop.longitude || null
       }
+      // 初始化编辑地址选择相关数据
+      this.editSearchKeyword = shop.address || ''
+      this.editSearchSuggestions = []
+      this.showEditSearchResults = false
+      this.isEditSearching = false
+      this.editLocationStatus = 'idle'
+      this.editLocationError = null
       this.showEditShopModal = true
       this.editImagePreview = null // 清空预览
     },
@@ -642,9 +835,18 @@ export default {
         bigBrand: false,
         selectedTypes: [],
         activityType: '',
-        serviceType: ''
+        serviceType: '',
+        latitude: null,
+        longitude: null
       }
       this.editImagePreview = null
+      // 重置编辑地址选择相关数据
+      this.editSearchKeyword = ''
+      this.editSearchSuggestions = []
+      this.showEditSearchResults = false
+      this.isEditSearching = false
+      this.editLocationStatus = 'idle'
+      this.editLocationError = null
     },
 
     async handleEditImageUpload(event) {
@@ -776,7 +978,460 @@ export default {
       localStorage.setItem('shopUpdateMessage', JSON.stringify(refreshMessage))
       
       console.log('已发送店铺更新通知')
-    }
+    },
+
+    searchAddress() {
+      if (this.mapSearchAddress) {
+        // 模拟地址搜索，实际项目中可以集成地图API
+        const mockAddresses = [
+          { address: '北京市朝阳区望京SOHO', lat: 39.999, lng: 116.481 },
+          { address: '上海市静安区南京西路', lat: 31.230, lng: 121.473 },
+          { address: '广州市天河区珠江新城', lat: 23.129, lng: 113.264 },
+          { address: '深圳市南山区科技园', lat: 22.540, lng: 113.934 },
+          { address: '杭州市西湖区文三路', lat: 30.274, lng: 120.155 }
+        ];
+        
+        // 根据搜索关键词匹配地址
+        const matchedAddress = mockAddresses.find(addr => 
+          addr.address.includes(this.mapSearchAddress)
+        );
+        
+        if (matchedAddress) {
+          this.tempLatitude = matchedAddress.lat;
+          this.tempLongitude = matchedAddress.lng;
+          this.mapSearchAddress = matchedAddress.address;
+        } else {
+          // 如果没有匹配到，使用默认坐标
+          this.tempLatitude = 39.999;
+          this.tempLongitude = 116.481;
+        }
+      }
+    },
+
+    confirmMapLocation() {
+      if (this.tempLatitude && this.tempLongitude) {
+        this.newShop.latitude = parseFloat(this.tempLatitude);
+        this.newShop.longitude = parseFloat(this.tempLongitude);
+        // 根据坐标设置地址
+        const mockAddresses = [
+          { lat: 39.999, lng: 116.481, address: '北京市朝阳区望京SOHO' },
+          { lat: 31.230, lng: 121.473, address: '上海市静安区南京西路' },
+          { lat: 23.129, lng: 113.264, address: '广州市天河区珠江新城' },
+          { lat: 22.540, lng: 113.934, address: '深圳市南山区科技园' },
+          { lat: 30.274, lng: 120.155, address: '杭州市西湖区文三路' }
+        ];
+        
+        // 找到最接近的地址
+        const closestAddress = mockAddresses.reduce((closest, addr) => {
+          const distance = Math.sqrt(
+            Math.pow(addr.lat - this.newShop.latitude, 2) + 
+            Math.pow(addr.lng - this.newShop.longitude, 2)
+          );
+          if (!closest || distance < closest.distance) {
+            return { ...addr, distance };
+          }
+          return closest;
+        }, null);
+        
+        this.newShop.address = closestAddress ? closestAddress.address : `${this.newShop.latitude},${this.newShop.longitude}`;
+        this.showMapModal = false;
+        console.log('地图位置已确认:', this.newShop.latitude, this.newShop.longitude);
+      } else {
+        alert('请先选择地图上的位置。');
+      }
+    },
+
+    searchEditAddress() {
+      if (this.editMapSearchAddress) {
+        // 模拟地址搜索，实际项目中可以集成地图API
+        const mockAddresses = [
+          { address: '北京市朝阳区望京SOHO', lat: 39.999, lng: 116.481 },
+          { address: '上海市静安区南京西路', lat: 31.230, lng: 121.473 },
+          { address: '广州市天河区珠江新城', lat: 23.129, lng: 113.264 },
+          { address: '深圳市南山区科技园', lat: 22.540, lng: 113.934 },
+          { address: '杭州市西湖区文三路', lat: 30.274, lng: 120.155 }
+        ];
+        
+        // 根据搜索关键词匹配地址
+        const matchedAddress = mockAddresses.find(addr => 
+          addr.address.includes(this.editMapSearchAddress)
+        );
+        
+        if (matchedAddress) {
+          this.editTempLatitude = matchedAddress.lat;
+          this.editTempLongitude = matchedAddress.lng;
+          this.editMapSearchAddress = matchedAddress.address;
+        } else {
+          // 如果没有匹配到，使用默认坐标
+          this.editTempLatitude = 39.999;
+          this.editTempLongitude = 116.481;
+        }
+      }
+    },
+
+    confirmEditMapLocation() {
+      if (this.editTempLatitude && this.editTempLongitude) {
+        this.editingShop.latitude = parseFloat(this.editTempLatitude);
+        this.editingShop.longitude = parseFloat(this.editTempLongitude);
+        // 根据坐标设置地址
+        const mockAddresses = [
+          { lat: 39.999, lng: 116.481, address: '北京市朝阳区望京SOHO' },
+          { lat: 31.230, lng: 121.473, address: '上海市静安区南京西路' },
+          { lat: 23.129, lng: 113.264, address: '广州市天河区珠江新城' },
+          { lat: 22.540, lng: 113.934, address: '深圳市南山区科技园' },
+          { lat: 30.274, lng: 120.155, address: '杭州市西湖区文三路' }
+        ];
+        
+        // 找到最接近的地址
+        const closestAddress = mockAddresses.reduce((closest, addr) => {
+          const distance = Math.sqrt(
+            Math.pow(addr.lat - this.editingShop.latitude, 2) + 
+            Math.pow(addr.lng - this.editingShop.longitude, 2)
+          );
+          if (!closest || distance < closest.distance) {
+            return { ...addr, distance };
+          }
+          return closest;
+        }, null);
+        
+        this.editingShop.address = closestAddress ? closestAddress.address : `${this.editingShop.latitude},${this.editingShop.longitude}`;
+        this.showEditMapModal = false;
+        console.log('地图位置已确认:', this.editingShop.latitude, this.editingShop.longitude);
+      } else {
+        alert('请先选择地图上的位置。');
+      }
+    },
+
+    // =========================
+    // 新增店铺地址选择相关方法
+    // =========================
+    
+    // 地址搜索相关方法
+    async onSearchInput() {
+      // 清除之前的定时器
+      if (this.searchTimeout) {
+        clearTimeout(this.searchTimeout)
+      }
+      
+      // 设置防抖延迟
+      this.searchTimeout = setTimeout(async () => {
+        if (this.searchKeyword.trim().length < 2) {
+          this.searchSuggestions = []
+          this.isSearching = false
+          return
+        }
+        
+        this.isSearching = true
+        console.log('开始搜索地址:', this.searchKeyword)
+        
+        try {
+          const response = await fetch(`/api/location/search-address?keyword=${encodeURIComponent(this.searchKeyword)}`)
+          console.log('搜索响应状态:', response.status)
+          
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+          }
+          
+          const data = await response.json()
+          console.log('搜索响应数据:', data)
+          
+          if (data.success) {
+            this.searchSuggestions = data.data || []
+            console.log('搜索建议数量:', this.searchSuggestions.length)
+          } else {
+            console.error('搜索失败:', data.message)
+            this.searchSuggestions = []
+            // 显示错误信息给用户
+            if (data.message && data.message.includes('API')) {
+              alert('搜索服务暂时不可用，请稍后重试')
+            }
+          }
+        } catch (error) {
+          console.error('搜索地址失败:', error)
+          this.searchSuggestions = []
+          
+          // 根据错误类型给出不同的提示
+          if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+            alert('网络连接失败，请检查网络连接或稍后重试')
+          } else if (error.message.includes('HTTP 500')) {
+            alert('服务器内部错误，请稍后重试')
+          } else {
+            alert('搜索失败，请稍后重试')
+          }
+        } finally {
+          this.isSearching = false
+        }
+      }, 300) // 300ms防抖延迟
+    },
+    
+    handleSearchBlur() {
+      // 延迟隐藏搜索结果，让用户有时间点击
+      setTimeout(() => {
+        this.showSearchResults = false
+      }, 200)
+    },
+    
+    selectSuggestion(suggestion) {
+      // 保存完整的地址信息，包括标题和详细地址
+      const fullAddress = suggestion.address ? `${suggestion.title} - ${suggestion.address}` : suggestion.title
+      this.newShop.address = fullAddress
+      this.searchKeyword = suggestion.title
+      this.showSearchResults = false
+      this.searchSuggestions = []
+    },
+    
+    // 检查定位权限状态
+    checkLocationPermission() {
+      if (!navigator.geolocation) {
+        alert('您的浏览器不支持地理位置功能')
+        return false
+      }
+      
+      // 检查权限状态（仅Chrome支持）
+      if (navigator.permissions && navigator.permissions.query) {
+        navigator.permissions.query({ name: 'geolocation' }).then(result => {
+          console.log('定位权限状态:', result.state)
+          
+          if (result.state === 'denied') {
+            alert('定位权限已被拒绝\n\n解决方案：\n1. 点击地址栏左侧的定位图标\n2. 选择"允许"定位权限\n3. 刷新页面后重试')
+          } else if (result.state === 'prompt') {
+            console.log('定位权限待用户选择')
+          } else if (result.state === 'granted') {
+            console.log('定位权限已允许')
+          }
+        }).catch(error => {
+          console.log('无法检查定位权限状态:', error)
+        })
+      }
+      
+      return true
+    },
+    
+    async getCurrentLocation() {
+      // 先检查定位权限
+      if (!this.checkLocationPermission()) {
+        return
+      }
+      
+      // 设置定位状态为加载中
+      this.locationStatus = 'loading'
+      this.locationError = null
+      
+      if (navigator.geolocation) {
+        try {
+          console.log('开始获取当前位置...')
+          
+          const position = await new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true,
+              timeout: 15000,  // 增加超时时间到15秒
+              maximumAge: 60000
+            })
+          })
+          
+          console.log('获取到位置信息:', position.coords)
+          
+          const locationData = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude
+          }
+          
+          console.log('发送位置数据到服务器:', locationData)
+          
+          const response = await fetch('/api/location/save-current-location', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(locationData)
+          })
+          
+          const data = await response.json()
+          
+          if (data.success) {
+            this.newShop.address = data.data.address
+            this.searchKeyword = data.data.address
+            this.showSearchResults = false
+            this.locationStatus = 'success'
+            console.log('位置获取成功:', data.data.address)
+          } else {
+            console.error('服务器返回错误:', data.message)
+            this.locationStatus = 'error'
+            this.locationError = '位置解析失败，请手动输入地址'
+            alert('位置解析失败，请手动输入地址')
+          }
+        } catch (error) {
+          console.error('获取位置失败:', error)
+          this.locationStatus = 'error'
+          
+          // 根据错误类型提供不同的解决方案
+          let errorMessage = '获取位置失败'
+          let solution = ''
+          
+          if (error.code === 1) {
+            errorMessage = '定位权限被拒绝'
+            this.locationError = '定位权限被拒绝'
+            solution = '\n\n解决方案：\n1. 点击地址栏左侧的定位图标\n2. 选择"允许"定位权限\n3. 刷新页面后重试'
+          } else if (error.code === 2) {
+            errorMessage = '无法获取位置信息'
+            this.locationError = '无法获取位置信息'
+            solution = '\n\n解决方案：\n1. 检查网络连接\n2. 确保GPS已开启\n3. 尝试在室外环境重试'
+          } else if (error.code === 3) {
+            errorMessage = '定位请求超时'
+            this.locationError = '定位请求超时'
+            solution = '\n\n解决方案：\n1. 检查网络连接\n2. 稍后重试\n3. 或手动输入地址'
+          } else if (error.message.includes('NetworkError') || error.message.includes('Failed to fetch')) {
+            errorMessage = '网络连接失败'
+            this.locationError = '网络连接失败'
+            solution = '\n\n解决方案：\n1. 检查网络连接\n2. 确保后端服务正在运行\n3. 稍后重试'
+          } else {
+            this.locationError = '获取位置失败'
+            solution = '\n\n解决方案：\n1. 检查浏览器定位权限\n2. 刷新页面重试\n3. 或手动输入地址'
+          }
+          
+          alert(errorMessage + solution)
+        }
+      } else {
+        this.locationStatus = 'error'
+        this.locationError = '浏览器不支持地理位置功能'
+        alert('您的浏览器不支持地理位置功能\n\n解决方案：\n1. 使用现代浏览器（Chrome、Firefox、Safari等）\n2. 或手动输入地址')
+      }
+    },
+
+
+
+    // =========================
+    // 编辑店铺地址选择相关方法
+    // =========================
+    
+    // 编辑店铺地址搜索相关方法
+    async onEditSearchInput() {
+      // 清除之前的定时器
+      if (this.editSearchTimeout) {
+        clearTimeout(this.editSearchTimeout)
+      }
+      
+      // 设置防抖延迟
+      this.editSearchTimeout = setTimeout(async () => {
+        if (this.editSearchKeyword.trim().length < 2) {
+          this.editSearchSuggestions = []
+          this.isEditSearching = false
+          return
+        }
+        
+        this.isEditSearching = true
+        console.log('开始搜索编辑地址:', this.editSearchKeyword)
+        
+        try {
+          const response = await fetch(`/api/location/search-address?keyword=${encodeURIComponent(this.editSearchKeyword)}`)
+          console.log('编辑搜索响应状态:', response.status)
+          
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+          }
+          
+          const data = await response.json()
+          console.log('编辑搜索响应数据:', data)
+          
+          if (data.success) {
+            this.editSearchSuggestions = data.data || []
+            console.log('编辑搜索建议数量:', this.editSearchSuggestions.length)
+          } else {
+            console.error('编辑搜索失败:', data.message)
+            this.editSearchSuggestions = []
+          }
+        } catch (error) {
+          console.error('编辑搜索地址失败:', error)
+          this.editSearchSuggestions = []
+        } finally {
+          this.isEditSearching = false
+        }
+      }, 300) // 300ms防抖延迟
+    },
+    
+    handleEditSearchBlur() {
+      // 延迟隐藏搜索结果，让用户有时间点击
+      setTimeout(() => {
+        this.showEditSearchResults = false
+      }, 200)
+    },
+    
+    selectEditSuggestion(suggestion) {
+      // 保存完整的地址信息，包括标题和详细地址
+      const fullAddress = suggestion.address ? `${suggestion.title} - ${suggestion.address}` : suggestion.title
+      this.editingShop.address = fullAddress
+      this.editSearchKeyword = suggestion.title
+      this.showEditSearchResults = false
+      this.editSearchSuggestions = []
+    },
+    
+    async getEditCurrentLocation() {
+      // 先检查定位权限
+      if (!this.checkLocationPermission()) {
+        return
+      }
+      
+      // 设置定位状态为加载中
+      this.editLocationStatus = 'loading'
+      this.editLocationError = null
+      
+      if (navigator.geolocation) {
+        try {
+          console.log('开始获取编辑当前位置...')
+          
+          const position = await new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true,
+              timeout: 15000,
+              maximumAge: 60000
+            })
+          })
+          
+          console.log('获取到编辑位置信息:', position.coords)
+          
+          const locationData = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude
+          }
+          
+          console.log('发送编辑位置数据到服务器:', locationData)
+          
+          const response = await fetch('/api/location/save-current-location', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(locationData)
+          })
+          
+          const data = await response.json()
+          
+          if (data.success) {
+            this.editingShop.address = data.data.address
+            this.editSearchKeyword = data.data.address
+            this.showEditSearchResults = false
+            this.editLocationStatus = 'success'
+            console.log('编辑位置获取成功:', data.data.address)
+          } else {
+            console.error('编辑服务器返回错误:', data.message)
+            this.editLocationStatus = 'error'
+            this.editLocationError = '位置解析失败，请手动输入地址'
+            alert('位置解析失败，请手动输入地址')
+          }
+        } catch (error) {
+          console.error('获取编辑位置失败:', error)
+          this.editLocationStatus = 'error'
+          this.editLocationError = '获取位置失败'
+          alert('获取位置失败，请手动输入地址')
+        }
+      } else {
+        this.editLocationStatus = 'error'
+        this.editLocationError = '浏览器不支持地理位置功能'
+        alert('您的浏览器不支持地理位置功能')
+      }
+    },
+
+
   }
 }
 </script>
@@ -787,6 +1442,179 @@ export default {
   max-width: 1200px;
   margin: 0 auto;
 }
+
+/* ========================= */
+/* 地址选择器样式 */
+/* ========================= */
+.address-selector {
+  position: relative;
+}
+
+.search-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-input {
+  flex: 1;
+}
+
+.map-btn {
+  background: #ff4d4f;
+  color: white;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+
+.map-btn:hover {
+  background: #ff7875;
+}
+
+.search-suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  z-index: 1000;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.suggestions-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 16px;
+  background: #f8f9fa;
+  border-bottom: 1px solid #e9ecef;
+  font-size: 12px;
+  color: #666;
+}
+
+.suggestions-count {
+  color: #999;
+}
+
+.suggestion-item {
+  padding: 12px 16px;
+  cursor: pointer;
+  transition: background 0.2s;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.suggestion-item:hover {
+  background: #f5f5f5;
+}
+
+.suggestion-item:last-child {
+  border-bottom: none;
+}
+
+.suggestion-content {
+  flex: 1;
+}
+
+.suggestion-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+  margin-bottom: 4px;
+}
+
+.suggestion-address {
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 2px;
+}
+
+.suggestion-type {
+  font-size: 11px;
+  color: #999;
+}
+
+.current-location-option {
+  padding: 12px 16px;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  margin-top: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #f8f9fa;
+}
+
+.current-location-option:hover {
+  background: #e9ecef;
+  border-color: #007bff;
+}
+
+.current-location-option.loading {
+  background: #fff3cd;
+  border-color: #ffc107;
+  cursor: not-allowed;
+}
+
+.current-location-option.success {
+  background: #d4edda;
+  border-color: #28a745;
+}
+
+.current-location-option.error {
+  background: #f8d7da;
+  border-color: #dc3545;
+}
+
+.option-content {
+  flex: 1;
+}
+
+.option-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+  margin-bottom: 2px;
+}
+
+.option-desc {
+  font-size: 12px;
+  color: #666;
+}
+
+.no-results {
+  padding: 20px 16px;
+  text-align: center;
+  color: #999;
+}
+
+.no-results-title {
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.no-results-desc {
+  font-size: 12px;
+}
+
+.searching-indicator {
+  padding: 16px;
+  text-align: center;
+  color: #666;
+}
+
+.searching-text {
+  font-size: 14px;
+}
+
+
 
 .header {
   display: flex;
@@ -1106,5 +1934,196 @@ export default {
 .checkbox-group input[type="checkbox"] {
   margin-right: 8px;
   transform: scale(1.2);
+}
+
+/* 地图模态框样式 */
+.map-modal-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1001;
+}
+
+.map-modal {
+  background: white;
+  border-radius: 8px;
+  width: 90%;
+  max-width: 800px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.map-modal .modal-header {
+  padding: 15px 20px;
+  border-bottom: 1px solid #eee;
+  background: #f9f9f9;
+}
+
+.map-modal .modal-header h3 {
+  margin: 0;
+  color: #333;
+}
+
+.map-modal .close-btn {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: #999;
+}
+
+.map-modal .close-btn:hover {
+  color: #333;
+}
+
+.map-content {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+}
+
+.map-search {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.map-search .search-input {
+  flex-grow: 1;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.map-search .search-input:focus {
+  outline: none;
+  border-color: #4CAF50;
+}
+
+.map-search .search-btn {
+  padding: 10px 15px;
+  background: #1890ff;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background-color 0.2s;
+}
+
+.map-search .search-btn:hover {
+  background: #40a9ff;
+}
+
+.map-container {
+  flex-grow: 1;
+  background: #eee;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.map-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  padding: 20px;
+}
+
+.map-placeholder h4 {
+  margin-bottom: 10px;
+  color: #333;
+}
+
+.map-placeholder p {
+  color: #666;
+  margin-bottom: 15px;
+  text-align: center;
+}
+
+.map-coordinates {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.map-coordinates .coord-input {
+  width: 100px;
+  padding: 8px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.map-coordinates .coord-input:focus {
+  outline: none;
+  border-color: #4CAF50;
+}
+
+.map-placeholder .confirm-btn {
+  padding: 10px 20px;
+  background: #4CAF50;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 16px;
+  transition: background-color 0.2s;
+}
+
+.map-placeholder .confirm-btn:hover {
+  background: #45a049;
+}
+
+/* 地址输入组样式 */
+.address-input-group {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.address-input-group input {
+  flex: 1;
+}
+
+.map-select-btn {
+  padding: 8px 16px;
+  background: #1890ff;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background-color 0.2s;
+}
+
+.map-select-btn:hover {
+  background: #40a9ff;
+}
+
+.coordinates-info {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #666;
+  background: #f5f5f5;
+  padding: 6px 10px;
+  border-radius: 4px;
 }
 </style> 

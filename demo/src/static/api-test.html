@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API诊断工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        .section h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            background: #e9ecef;
+            border-radius: 5px;
+            white-space: pre-wrap;
+        }
+        .error {
+            color: #dc3545;
+            background: #f8d7da;
+        }
+        .success {
+            color: #155724;
+            background: #d4edda;
+        }
+        .warning {
+            color: #856404;
+            background: #fff3cd;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 API诊断工具</h1>
+        
+        <div class="section">
+            <h3>🔑 API密钥测试</h3>
+            <button onclick="testApiKey()">测试API密钥</button>
+            <div id="api-key-result" class="result"></div>
+        </div>
+        
+        <div class="section">
+            <h3>📍 位置解析测试</h3>
+            <button onclick="testLocation()">测试位置解析</button>
+            <div id="location-result" class="result"></div>
+        </div>
+        
+        <div class="section">
+            <h3>🌐 网络连接测试</h3>
+            <button onclick="testNetwork()">测试网络连接</button>
+            <div id="network-result" class="result"></div>
+        </div>
+        
+        <div class="section">
+            <h3>📊 诊断报告</h3>
+            <div id="diagnostic-report"></div>
+        </div>
+    </div>
+
+    <script>
+        let diagnosticData = {
+            apiKeyTest: null,
+            locationTest: null,
+            networkTest: null
+        };
+        
+        // 测试API密钥
+        async function testApiKey() {
+            const resultDiv = document.getElementById('api-key-result');
+            resultDiv.innerHTML = '正在测试API密钥...';
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/location/test-api-key', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    diagnosticData.apiKeyTest = result;
+                    
+                    if (result.success) {
+                        resultDiv.innerHTML = `
+✅ API密钥测试成功！
+
+📍 测试结果:
+• 地址: ${result.data.address}
+• 省份: ${result.data.province}
+• 城市: ${result.data.city}
+• 区县: ${result.data.district}
+• 纬度: ${result.data.latitude}
+• 经度: ${result.data.longitude}
+                        `;
+                        resultDiv.className = 'result success';
+                    } else {
+                        resultDiv.innerHTML = `❌ API密钥测试失败: ${result.message}`;
+                        resultDiv.className = 'result error';
+                    }
+                } else {
+                    resultDiv.innerHTML = `❌ 服务器错误: ${response.status} ${response.statusText}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `❌ 网络错误: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+            
+            updateDiagnosticReport();
+        }
+        
+        // 测试位置解析
+        async function testLocation() {
+            const resultDiv = document.getElementById('location-result');
+            resultDiv.innerHTML = '正在测试位置解析...';
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/location/reverse-geocode', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        latitude: 39.9042,
+                        longitude: 116.4074
+                    })
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    diagnosticData.locationTest = result;
+                    
+                    if (result.success) {
+                        resultDiv.innerHTML = `
+✅ 位置解析测试成功！
+
+📍 解析结果:
+• 地址: ${result.data.address}
+• 省份: ${result.data.province}
+• 城市: ${result.data.city}
+• 区县: ${result.data.district}
+                        `;
+                        resultDiv.className = 'result success';
+                    } else {
+                        resultDiv.innerHTML = `❌ 位置解析失败: ${result.message}`;
+                        resultDiv.className = 'result error';
+                    }
+                } else {
+                    resultDiv.innerHTML = `❌ 服务器错误: ${response.status} ${response.statusText}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `❌ 网络错误: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+            
+            updateDiagnosticReport();
+        }
+        
+        // 测试网络连接
+        async function testNetwork() {
+            const resultDiv = document.getElementById('network-result');
+            resultDiv.innerHTML = '正在测试网络连接...';
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/location/user-location', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    diagnosticData.networkTest = result;
+                    
+                    resultDiv.innerHTML = `
+✅ 网络连接正常！
+
+📡 连接信息:
+• 状态: ${response.status} ${response.statusText}
+• 服务器响应: ${result.success}
+• 消息: ${result.message}
+                        `;
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.innerHTML = `❌ 网络连接失败: ${response.status} ${response.statusText}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `❌ 网络连接错误: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+            
+            updateDiagnosticReport();
+        }
+        
+        // 更新诊断报告
+        function updateDiagnosticReport() {
+            const reportDiv = document.getElementById('diagnostic-report');
+            let report = '<h4>📊 诊断报告:</h4>';
+            
+            if (diagnosticData.apiKeyTest) {
+                report += `<p>🔑 API密钥: ${diagnosticData.apiKeyTest.success ? '✅ 正常' : '❌ 异常'}</p>`;
+            }
+            
+            if (diagnosticData.locationTest) {
+                report += `<p>📍 位置解析: ${diagnosticData.locationTest.success ? '✅ 正常' : '❌ 异常'}</p>`;
+            }
+            
+            if (diagnosticData.networkTest) {
+                report += `<p>🌐 网络连接: ${diagnosticData.networkTest.success ? '✅ 正常' : '❌ 异常'}</p>`;
+            }
+            
+            if (diagnosticData.apiKeyTest && diagnosticData.locationTest && diagnosticData.networkTest) {
+                const allSuccess = diagnosticData.apiKeyTest.success && 
+                                 diagnosticData.locationTest.success && 
+                                 diagnosticData.networkTest.success;
+                
+                if (allSuccess) {
+                    report += '<p style="color: #28a745; font-weight: bold;">🎉 所有测试通过！定位功能应该正常工作。</p>';
+                } else {
+                    report += '<p style="color: #dc3545; font-weight: bold;">⚠️ 存在问题，请检查上述错误信息。</p>';
+                }
+            }
+            
+            reportDiv.innerHTML = report;
+        }
+    </script>
+</body>
+</html> 

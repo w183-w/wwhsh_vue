@@ -2,7 +2,7 @@ import Vue from 'vue'
 import Router from 'vue-router'
 import UserLogin from '@/components/UserLogin'
 import Index from '@/views/Index' // 导入 index 组件
-import Detail from '@/views/Detail'
+import Address from '@/views/Address'
 import UserRegister from '@/components/UserRegister'
 import Bargain from '@/views/Bargain'
 import Order from '@/views/Order'
@@ -33,9 +33,9 @@ export default new Router({
       component: UserLogin // 加载components/login.vue
     },
     {
-      path: '/detail',
-      name: 'detail',
-      component: Detail
+      path: '/address',
+      name: 'address',
+      component: Address
     },
     {
       path: '/register',
