@@ -14,6 +14,11 @@ import AdminRegister from '@/components/AdminRegister' // 可后续独立出管�
 import MerchantIndex from '@/views/MerchantIndex' // 新建商家首页
 import AdminIndex from '@/views/AdminIndex' // 新建管理员首页
 import AdminLogin from '@/components/AdminLogin'
+// 导入新增的三个页面组件
+import Invite from '@/views/Invite'
+import Vip from '@/views/Vip'
+import Subsidy from '@/views/Subsidy'
+import MerchantBargainRequests from '@/views/MerchantBargainRequests'
 Vue.use(Router)
 
 export default new Router({
@@ -96,6 +101,27 @@ export default new Router({
       path: '/admin-register',
       name: 'admin-register',
       component: AdminRegister
+    },
+    // 新增三个功能页面路由
+    {
+      path: '/invite',
+      name: 'invite',
+      component: Invite
+    },
+    {
+      path: '/vip',
+      name: 'vip',
+      component: Vip
+    },
+    {
+      path: '/subsidy',
+      name: 'subsidy',
+      component: Subsidy
+    },
+    {
+      path: '/merchant-bargain-requests',
+      name: 'merchant-bargain-requests',
+      component: MerchantBargainRequests
     }
   ]
 })

@@ -36,37 +36,37 @@
 <script>
 export default {
   name: 'AddressDialog',
-  data() {
+  data () {
     return {
       addressList: [],
-      userId: localStorage.getItem('userId') || 1, // 默认1，实际应从localStorage获取
+      userId: localStorage.getItem('userId') || 1,
       form: { address: '', name: '', phone: '' },
-      editIndex: null, // 当前编辑的地址索引，null表示新增
-      editId: null // 当前编辑的地址id
-    };
+      editIndex: null,
+      editId: null
+    }
   },
-  mounted() {
-    this.loadAddressList();
+  mounted () {
+    this.loadAddressList()
   },
   methods: {
-    async loadAddressList() {
-      if (!this.userId) return;
-      const resp = await fetch(`/api/location/user-locations/${this.userId}`);
-      const data = await resp.json();
+    async loadAddressList () {
+      if (!this.userId) return
+      const resp = await fetch(`/api/location/user-locations/${this.userId}`)
+      const data = await resp.json()
       if (data.success && data.data && data.data.locations) {
-        const locationsObj = data.data.locations;
+        const locationsObj = data.data.locations
         this.addressList = Object.values(locationsObj).map(loc => ({
           id: loc.id,
           address: loc.address,
           name: loc.name || '',
           phone: loc.phone || ''
-        }));
+        }))
       }
     },
-    async addAddress() {
+    async addAddress () {
       if (!this.form.address || !this.form.name || !this.form.phone) {
-        alert('请填写完整信息');
-        return;
+        alert('请填写完整信息')
+        return
       }
       const resp = await fetch('/api/location/save-user-location', {
         method: 'POST',
@@ -77,25 +77,25 @@ export default {
           name: this.form.name,
           phone: this.form.phone
         })
-      });
-      const data = await resp.json();
+      })
+      const data = await resp.json()
       if (data.success) {
-        this.loadAddressList();
-        this.form = { address: '', name: '', phone: '' };
+        this.loadAddressList()
+        this.form = { address: '', name: '', phone: '' }
       } else {
-        alert('添加失败: ' + (data.message || '未知错误'));
+        alert('添加失败: ' + (data.message || '未知错误'))
       }
     },
-    editAddress(idx) {
-      const addr = this.addressList[idx];
-      this.form = { address: addr.address, name: addr.name, phone: addr.phone };
-      this.editIndex = idx;
-      this.editId = addr.id;
+    editAddress (idx) {
+      const addr = this.addressList[idx]
+      this.form = { address: addr.address, name: addr.name, phone: addr.phone }
+      this.editIndex = idx
+      this.editId = addr.id
     },
-    async updateAddress() {
+    async updateAddress () {
       if (!this.form.address || !this.form.name || !this.form.phone) {
-        alert('请填写完整信息');
-        return;
+        alert('请填写完整信息')
+        return
       }
       const resp = await fetch('/api/location/save-user-location', {
         method: 'POST',
@@ -107,43 +107,46 @@ export default {
           name: this.form.name,
           phone: this.form.phone
         })
-      });
-      const data = await resp.json();
+      })
+      const data = await resp.json()
       if (data.success) {
-        this.loadAddressList();
-        this.form = { address: '', name: '', phone: '' };
-        this.editIndex = null;
-        this.editId = null;
+        this.loadAddressList()
+        this.form = { address: '', name: '', phone: '' }
+        this.editIndex = null
+        this.editId = null
       } else {
-        alert('保存失败: ' + (data.message || '未知错误'));
+        alert('保存失败: ' + (data.message || '未知错误'))
       }
     },
-    cancelEdit() {
-      this.form = { address: '', name: '', phone: '' };
-      this.editIndex = null;
-      this.editId = null;
+    cancelEdit () {
+      this.form = { address: '', name: '', phone: '' }
+      this.editIndex = null
+      this.editId = null
     },
-    async deleteAddress(idx) {
-      const addr = this.addressList[idx];
+    async deleteAddress (idx) {
+      const addr = this.addressList[idx]
       const resp = await fetch(`/api/location/delete-location/${addr.id}`, {
         method: 'DELETE'
-      });
-      const data = await resp.json();
+      })
+      const data = await resp.json()
       if (data.success) {
-        this.loadAddressList();
+        this.loadAddressList()
       } else {
-        alert('删除失败: ' + (data.message || '未知错误'));
+        alert('删除失败: ' + (data.message || '未知错误'))
       }
     }
   }
-};
+}
 </script>
 
 <style scoped>
 .address-dialog-mask {
   position: fixed;
-  left: 0; top: 0; right: 0; bottom: 0;
-  background: rgba(0,0,0,0.3);
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.3);
   z-index: 9999;
   display: flex;
   align-items: center;
@@ -154,7 +157,7 @@ export default {
   border-radius: 8px;
   width: 500px;
   max-width: 90vw;
-  box-shadow: 0 2px 16px rgba(0,0,0,0.15);
+  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.15);
   padding: 0;
 }
 .address-dialog-header {
@@ -197,4 +200,4 @@ export default {
   align-items: center;
   gap: 8px;
 }
-</style> 
+</style>

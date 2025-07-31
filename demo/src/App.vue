@@ -174,7 +174,7 @@ export default {
       // 只在主页面显示导航栏，注册/登录页和商家/管理员首页都不显示
       const noNavRoutes = [
         '/login', '/register',
-        '/merchant-login', '/merchant-register', '/merchant-index',
+        '/merchant-login', '/merchant-register', '/merchant-index', '/merchant-bargain-requests',
         '/admin-login', '/admin-register', '/admin-index'
       ]
       return !noNavRoutes.includes(this.$route.path)

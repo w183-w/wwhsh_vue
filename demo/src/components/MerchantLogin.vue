@@ -82,7 +82,10 @@ export default {
           password: this.password
         })
         const token = response.data.token
+        const merchantData = response.data.data
         localStorage.setItem('jwtToken', token)
+        localStorage.setItem('merchantId', merchantData.id)
+        localStorage.setItem('merchantInfo', JSON.stringify(merchantData))
         this.message = '登录成功！即将跳转...'
         this.messageType = 'success'
         setTimeout(() => {

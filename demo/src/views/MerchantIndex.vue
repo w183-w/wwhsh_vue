@@ -17,6 +17,12 @@
       <button @click="showAddShopModal = true" class="add-btn">
         添加店铺
       </button>
+      <button @click="showAddBargainModal = true" class="add-bargain-btn">
+        添加砍价活动
+      </button>
+      <button @click="goToBargainRequests" class="bargain-requests-btn">
+        砍价请求管理
+      </button>
     </div>
 
     <!-- 店铺列表 -->
@@ -47,6 +53,38 @@
             <div class="shop-actions">
               <button @click="editShop(shop)" class="edit-btn">编辑</button>
               <button @click="deleteShop(shop.id)" class="delete-btn">删除</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 砍价活动列表 -->
+    <div class="bargain-list">
+      <h3>我的砍价活动</h3>
+      <div v-if="bargainActivities.length === 0" class="empty-state">
+        <p>暂无砍价活动，点击上方按钮添加第一个砍价活动</p>
+      </div>
+      <div v-else class="bargain-grid">
+        <div v-for="activity in bargainActivities" :key="activity.id" class="bargain-card">
+          <div class="bargain-image">
+            <img v-if="activity.imageUrl" :src="getImageUrl(activity.imageUrl)" :alt="activity.shopName" @error="handleImageError">
+            <div v-else class="no-image">暂无图片</div>
+          </div>
+          <div class="bargain-info">
+            <h4>{{ activity.shopName }}</h4>
+            <p class="package-name">{{ activity.packageName }}</p>
+            <p class="package-desc">{{ activity.packageDesc || '暂无描述' }}</p>
+            <div class="bargain-details">
+              <span class="category">{{ activity.category }}</span>
+              <span class="original-price">原价：¥{{ activity.originalPrice }}</span>
+              <span class="current-price">现价：¥{{ activity.currentPrice }}</span>
+              <span class="discount-rate">优惠：{{ ((activity.originalPrice - activity.currentPrice) / activity.originalPrice * 100).toFixed(1) }}%</span>
+              <span v-if="activity.address" class="address">地址：{{ activity.address }}</span>
+            </div>
+            <div class="bargain-actions">
+              <button @click="editBargainActivity(activity)" class="edit-btn">编辑</button>
+              <button @click="deleteBargainActivity(activity.id)" class="delete-btn">删除</button>
             </div>
           </div>
         </div>
@@ -504,6 +542,193 @@
         </form>
       </div>
     </div>
+
+    <!-- 砍价活动模态框（添加/编辑） -->
+    <div v-if="showAddBargainModal" class="modal-overlay" @click="closeBargainModal">
+      <div class="modal-content" @click.stop>
+        <div class="modal-header">
+          <h3>{{ isEditingBargain ? '编辑砍价活动' : '添加砍价活动' }}</h3>
+          <button @click="closeBargainModal" class="close-btn">&times;</button>
+        </div>
+        
+        <form @submit.prevent="isEditingBargain ? updateBargainActivity() : addBargainActivity()" class="bargain-form">
+          <div class="form-group">
+            <label for="bargainPackageName">套餐名称 *</label>
+            <input 
+              id="bargainPackageName"
+              v-model="isEditingBargain ? editingBargain.packageName : newBargain.packageName" 
+              type="text" 
+              required
+              placeholder="请输入套餐名称"
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="bargainPackageDesc">套餐描述</label>
+            <textarea 
+              id="bargainPackageDesc"
+              v-model="isEditingBargain ? editingBargain.packageDesc : newBargain.packageDesc" 
+              placeholder="请输入套餐描述"
+              rows="3"
+            ></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="bargainImage">活动图片</label>
+            <input 
+              id="bargainImage"
+              type="file" 
+              @change="handleEditBargainImageUpload"
+              accept="image/*"
+            >
+            <div v-if="(isEditingBargain ? editBargainImagePreview : bargainImagePreview)" class="image-preview">
+              <img :src="isEditingBargain ? editBargainImagePreview : bargainImagePreview" alt="预览">
+            </div>
+            <!-- 显示当前图片（编辑模式） -->
+            <div v-if="isEditingBargain && editingBargain.imageUrl && !editBargainImagePreview" class="current-image">
+              <p>当前图片：</p>
+              <img :src="getImageUrl(editingBargain.imageUrl)" alt="当前图片" style="max-width: 200px;">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="bargainShopName">店铺名称 *</label>
+            <input 
+              id="bargainShopName"
+              v-model="isEditingBargain ? editingBargain.shopName : newBargain.shopName" 
+              type="text" 
+              required
+              placeholder="请输入店铺名称"
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="bargainCategory">店铺分类 *</label>
+            <select id="bargainCategory" v-model="isEditingBargain ? editingBargain.category : newBargain.category" required>
+              <option value="">请选择分类</option>
+              <option value="美食">美食</option>
+              <option value="服务">服务</option>
+              <option value="零售">零售</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="bargainOriginalPrice">正常团购价格 *</label>
+            <input 
+              id="bargainOriginalPrice"
+              v-model.number="isEditingBargain ? editingBargain.originalPrice : newBargain.originalPrice" 
+              type="number" 
+              required
+              min="0"
+              step="0.01"
+              placeholder="请输入正常团购价格"
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="bargainCurrentPrice">商家出价 *</label>
+            <input 
+              id="bargainCurrentPrice"
+              v-model.number="isEditingBargain ? editingBargain.currentPrice : newBargain.currentPrice" 
+              type="number" 
+              required
+              min="0"
+              step="0.01"
+              placeholder="请输入商家出价"
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="bargainAddress">店铺地址 *</label>
+            <div class="address-selector">
+              <!-- 搜索输入框 -->
+              <div class="search-input-wrapper">
+                <input 
+                  v-model="isEditingBargain ? editBargainSearchKeyword : bargainSearchKeyword" 
+                  placeholder="输入地址关键词，如：餐厅、商场、小区等"
+                  class="form-input search-input"
+                  @input="isEditingBargain ? onEditBargainSearchInput : onBargainSearchInput"
+                  @focus="isEditingBargain ? showEditBargainSearchResults = true : showBargainSearchResults = true"
+                  @blur="isEditingBargain ? handleEditBargainSearchBlur : handleBargainSearchBlur"
+                />
+              </div>
+              <!-- 显示选中的地址 -->
+              <div v-if="(isEditingBargain ? editingBargain.address : newBargain.address)" class="selected-address-display">
+                <span class="selected-address-text">{{ isEditingBargain ? editingBargain.address : newBargain.address }}</span>
+              </div>
+              
+              <!-- 搜索建议列表 -->
+              <div v-if="(isEditingBargain ? showEditBargainSearchResults : showBargainSearchResults) && (isEditingBargain ? editBargainSearchSuggestions : bargainSearchSuggestions).length > 0" class="search-suggestions">
+                <div class="suggestions-header">
+                  <span>搜索结果</span>
+                  <span class="suggestions-count">{{ (isEditingBargain ? editBargainSearchSuggestions : bargainSearchSuggestions).length }}个结果</span>
+                </div>
+                <div 
+                  v-for="suggestion in (isEditingBargain ? editBargainSearchSuggestions : bargainSearchSuggestions)" 
+                  :key="suggestion.id"
+                  class="suggestion-item"
+                  @click="isEditingBargain ? selectEditBargainSuggestion(suggestion) : selectBargainSuggestion(suggestion)"
+                >
+                  <div class="suggestion-content">
+                    <div class="suggestion-title">{{ suggestion.title }}</div>
+                    <div class="suggestion-address">{{ suggestion.address }}</div>
+                    <div class="suggestion-type">{{ suggestion.type }}</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 当前定位选项 -->
+              <div 
+                v-if="(isEditingBargain ? showEditBargainSearchResults : showBargainSearchResults) && (isEditingBargain ? editBargainSearchKeyword : bargainSearchKeyword).length < 2" 
+                class="current-location-option"
+                :class="isEditingBargain ? editBargainLocationStatus : bargainLocationStatus"
+                @click="(isEditingBargain ? editBargainLocationStatus : bargainLocationStatus) !== 'loading' && (isEditingBargain ? getEditBargainCurrentLocation() : getBargainCurrentLocation())"
+              >
+                <div class="option-content">
+                  <div class="option-title">
+                    <span v-if="(isEditingBargain ? editBargainLocationStatus : bargainLocationStatus) === 'loading'">正在获取位置...</span>
+                    <span v-else-if="(isEditingBargain ? editBargainLocationStatus : bargainLocationStatus) === 'success'">位置获取成功</span>
+                    <span v-else-if="(isEditingBargain ? editBargainLocationStatus : bargainLocationStatus) === 'error'">定位失败</span>
+                    <span v-else>使用当前位置</span>
+                  </div>
+                  <div class="option-desc">
+                    <span v-if="(isEditingBargain ? editBargainLocationStatus : bargainLocationStatus) === 'loading'">请稍候，正在获取您的位置</span>
+                    <span v-else-if="(isEditingBargain ? editBargainLocationStatus : bargainLocationStatus) === 'success'">已自动填入当前位置</span>
+                    <span v-else-if="(isEditingBargain ? editBargainLocationStatus : bargainLocationStatus) === 'error'">{{ isEditingBargain ? editBargainLocationError : bargainLocationError }}</span>
+                    <span v-else>自动获取您当前所在位置</span>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- 无搜索结果提示 -->
+              <div v-if="(isEditingBargain ? showEditBargainSearchResults : showBargainSearchResults) && (isEditingBargain ? editBargainSearchKeyword : bargainSearchKeyword).length >= 2 && (isEditingBargain ? editBargainSearchSuggestions : bargainSearchSuggestions).length === 0 && !(isEditingBargain ? isEditBargainSearching : isBargainSearching)" class="no-results">
+                <div class="no-results-content">
+                  <div class="no-results-title">未找到相关地址</div>
+                  <div class="no-results-desc">请尝试其他关键词或使用地图选择</div>
+                </div>
+              </div>
+              
+              <!-- 搜索中提示 -->
+              <div v-if="isEditingBargain ? isEditBargainSearching : isBargainSearching" class="searching-indicator">
+                <div class="searching-content">
+                  <div class="searching-text">正在搜索...</div>
+                </div>
+              </div>
+            </div>
+            <div v-if="(isEditingBargain ? editingBargain.latitude : newBargain.latitude) && (isEditingBargain ? editingBargain.longitude : newBargain.longitude)" class="coordinates-info">
+              坐标: {{ (isEditingBargain ? editingBargain.latitude : newBargain.latitude).toFixed(6) }}, {{ (isEditingBargain ? editingBargain.longitude : newBargain.longitude).toFixed(6) }}
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" @click="closeBargainModal" class="cancel-btn">取消</button>
+            <button type="submit" class="submit-btn" :disabled="isSubmitting">
+              {{ isSubmitting ? (isEditingBargain ? '更新中...' : '添加中...') : (isEditingBargain ? '更新砍价活动' : '添加砍价活动') }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -514,7 +739,8 @@ export default {
     return {
       merchantInfo: {
         username: 'admin',
-        contact: '13800138000'
+        contact: '13800138000',
+        id: null
       },
       shops: [],
       showAddShopModal: false,
@@ -584,17 +810,106 @@ export default {
       showEditMapModal: false,
       editMapSearchAddress: '',
       editTempLatitude: null,
-      editTempLongitude: null
+      editTempLongitude: null,
+      
+      // 砍价活动相关数据
+      showAddBargainModal: false,
+      newBargain: {
+        packageName: '',
+        packageDesc: '',
+        shopName: '',
+        category: '',
+        originalPrice: null,
+        currentPrice: null,
+        address: '',
+        latitude: null,
+        longitude: null,
+        imageUrl: ''
+      },
+      bargainSearchKeyword: '',
+      bargainSearchSuggestions: [],
+      showBargainSearchResults: false,
+      isBargainSearching: false,
+      bargainLocationStatus: 'idle',
+      bargainLocationError: null,
+      bargainSearchTimeout: null,
+      
+      // 砍价活动列表数据
+      bargainActivities: [],
+      bargainImagePreview: null,
+      
+      // 编辑砍价活动相关数据
+      isEditingBargain: false,
+      editingBargain: {
+        id: null,
+        packageName: '',
+        packageDesc: '',
+        shopName: '',
+        category: '',
+        originalPrice: null,
+        currentPrice: null,
+        address: '',
+        latitude: null,
+        longitude: null,
+        imageUrl: ''
+      },
+      editBargainImagePreview: null,
+      editBargainSearchKeyword: '',
+      editBargainSearchSuggestions: [],
+      showEditBargainSearchResults: false,
+      isEditBargainSearching: false,
+      editBargainLocationStatus: 'idle',
+      editBargainLocationError: null,
+      editBargainSearchTimeout: null
     }
   },
   mounted() {
+    this.loadMerchantInfo()
     this.loadShops()
+    this.loadBargainActivities()
   },
   methods: {
+    loadMerchantInfo() {
+      console.log('开始加载商家信息...')
+      const merchantInfoStr = localStorage.getItem('merchantInfo')
+      console.log('localStorage中的merchantInfo:', merchantInfoStr)
+      
+      if (merchantInfoStr) {
+        try {
+          this.merchantInfo = JSON.parse(merchantInfoStr)
+          console.log('解析后的商家信息:', this.merchantInfo)
+        } catch (error) {
+          console.error('解析商家信息失败:', error)
+          // 解析失败时清空商家信息
+          this.merchantInfo = null
+        }
+      }
+      
+      const merchantId = localStorage.getItem('merchantId')
+      console.log('localStorage中的merchantId:', merchantId)
+      
+      // 如果没有商家信息，说明未登录或登录信息丢失
+      if (!this.merchantInfo || !this.merchantInfo.id) {
+        console.error('商家信息不完整，请重新登录')
+        alert('登录信息已失效，请重新登录')
+        this.$router.push('/merchant-login')
+        return
+      }
+      
+      console.log('最终商家信息:', this.merchantInfo)
+    },
+    
     async loadShops() {
       try {
-        const merchantId = 2 // 当前登录的商家ID
-        const response = await fetch(`http://localhost:8000/api/shop/merchant/${merchantId}`, {
+        // 确保有商家信息
+        if (!this.merchantInfo || !this.merchantInfo.id) {
+          console.error('商家信息不完整，无法加载店铺')
+          return
+        }
+        
+        const merchantId = this.merchantInfo.id
+        console.log('加载店铺，商家ID:', merchantId)
+        const response = await fetch(`/api/shop/merchant/${merchantId}`, {
           headers: {
             'Authorization': `Bearer ${localStorage.getItem('jwtToken')}`, // 修正token键名
             'Content-Type': 'application/json'
@@ -632,7 +947,7 @@ export default {
         const formData = new FormData()
         formData.append('file', file)
         
-        const response = await fetch('http://localhost:8000/api/upload/image', {
+        const response = await fetch('/api/upload/image', {
           method: 'POST',
           body: formData
         })
@@ -660,13 +975,20 @@ export default {
       
       this.isSubmitting = true
       try {
+        // 确保有商家信息
+        if (!this.merchantInfo || !this.merchantInfo.id) {
+          alert('商家信息不完整，请重新登录')
+          this.$router.push('/merchant-login')
+          return
+        }
+        
         const shopData = {
           ...this.newShop,
           types: this.newShop.selectedTypes.join(','), // 将多选类型转为逗号分隔字符串
-          merchantId: 2 // 当前登录的商家ID
+          merchantId: this.merchantInfo.id
         }
 
-        const response = await fetch('http://localhost:8000/api/shop/add', {
+        const response = await fetch('/api/shop/add', {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${localStorage.getItem('jwtToken')}`,
@@ -869,7 +1191,7 @@ export default {
         const formData = new FormData()
         formData.append('file', file)
         
-        const response = await fetch('http://localhost:8000/api/upload/image', {
+        const response = await fetch('/api/upload/image', {
           method: 'POST',
           body: formData
         })
@@ -897,13 +1219,20 @@ export default {
       
       this.isSubmitting = true
       try {
+        // 确保有商家信息
+        if (!this.merchantInfo || !this.merchantInfo.id) {
+          alert('商家信息不完整，请重新登录')
+          this.$router.push('/merchant-login')
+          return
+        }
+        
         const shopData = {
           ...this.editingShop,
           types: this.editingShop.selectedTypes.join(','), // 将多选类型转为逗号分隔字符串
-          merchantId: 2 // 当前登录的商家ID
+          merchantId: this.merchantInfo.id
         }
 
-        const response = await fetch(`http://localhost:8000/api/shop/${this.editingShop.id}`, {
+        const response = await fetch(`/api/shop/${this.editingShop.id}`, {
           method: 'PUT',
           headers: {
             'Authorization': `Bearer ${localStorage.getItem('jwtToken')}`,
@@ -938,7 +1267,7 @@ export default {
     async deleteShop(shopId) {
       if (confirm('确定要删除此店铺吗？')) {
         try {
-          const response = await fetch(`http://localhost:8000/api/shop/${shopId}`, {
+          const response = await fetch(`/api/shop/${shopId}`, {
             method: 'DELETE',
             headers: {
               'Authorization': `Bearer ${localStorage.getItem('jwtToken')}`,
@@ -1431,6 +1760,617 @@ export default {
       }
     },
 
+    // =========================
+    // 砍价活动相关方法
+    // =========================
+    
+    closeBargainModal() {
+      this.showAddBargainModal = false
+      this.resetBargainForm()
+    },
+
+    resetBargainForm() {
+      this.newBargain = {
+        packageName: '',
+        packageDesc: '',
+        shopName: '',
+        category: '',
+        originalPrice: null,
+        currentPrice: null,
+        address: '',
+        latitude: null,
+        longitude: null,
+        imageUrl: ''
+      }
+      this.bargainSearchKeyword = ''
+      this.bargainSearchSuggestions = []
+      this.showBargainSearchResults = false
+      this.isBargainSearching = false
+      this.bargainLocationStatus = 'idle'
+      this.bargainLocationError = null
+      this.bargainImagePreview = null
+    },
+
+
+
+    // 砍价活动地址搜索相关方法
+    async onBargainSearchInput() {
+      if (this.bargainSearchTimeout) {
+        clearTimeout(this.bargainSearchTimeout)
+      }
+      
+      this.bargainSearchTimeout = setTimeout(async () => {
+        if (this.bargainSearchKeyword.trim().length < 2) {
+          this.bargainSearchSuggestions = []
+          this.isBargainSearching = false
+          return
+        }
+        
+        this.isBargainSearching = true
+        console.log('开始搜索砍价活动地址:', this.bargainSearchKeyword)
+        
+        try {
+          const response = await fetch(`/api/location/search-address?keyword=${encodeURIComponent(this.bargainSearchKeyword)}`)
+          
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+          }
+          
+          const data = await response.json()
+          
+          if (data.success) {
+            this.bargainSearchSuggestions = data.data || []
+          } else {
+            this.bargainSearchSuggestions = []
+          }
+        } catch (error) {
+          console.error('搜索砍价活动地址失败:', error)
+          this.bargainSearchSuggestions = []
+        } finally {
+          this.isBargainSearching = false
+        }
+      }, 300)
+    },
+    
+    handleBargainSearchBlur() {
+      setTimeout(() => {
+        this.showBargainSearchResults = false
+      }, 200)
+    },
+    
+    selectBargainSuggestion(suggestion) {
+      const fullAddress = suggestion.address ? `${suggestion.title} - ${suggestion.address}` : suggestion.title
+      this.newBargain.address = fullAddress
+      this.bargainSearchKeyword = suggestion.title
+      this.showBargainSearchResults = false
+      this.bargainSearchSuggestions = []
+    },
+    
+    async getBargainCurrentLocation() {
+      if (!this.checkLocationPermission()) {
+        return
+      }
+      
+      this.bargainLocationStatus = 'loading'
+      this.bargainLocationError = null
+      
+      if (navigator.geolocation) {
+        try {
+          const position = await new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true,
+              timeout: 15000,
+              maximumAge: 60000
+            })
+          })
+          
+          const locationData = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude
+          }
+          
+          const response = await fetch('/api/location/save-current-location', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(locationData)
+          })
+          
+          const data = await response.json()
+          
+          if (data.success) {
+            this.newBargain.address = data.data.address
+            this.bargainSearchKeyword = data.data.address
+            this.showBargainSearchResults = false
+            this.bargainLocationStatus = 'success'
+            console.log('砍价活动位置获取成功:', data.data.address)
+          } else {
+            this.bargainLocationStatus = 'error'
+            this.bargainLocationError = '位置解析失败，请手动输入地址'
+            alert('位置解析失败，请手动输入地址')
+          }
+        } catch (error) {
+          console.error('获取砍价活动位置失败:', error)
+          this.bargainLocationStatus = 'error'
+          this.bargainLocationError = '获取位置失败'
+          alert('获取位置失败，请手动输入地址')
+        }
+      } else {
+        this.bargainLocationStatus = 'error'
+        this.bargainLocationError = '浏览器不支持地理位置功能'
+        alert('您的浏览器不支持地理位置功能')
+      }
+    },
+
+    // =========================
+    // 砍价活动列表相关方法
+    // =========================
+    
+    async loadBargainActivities() {
+      try {
+        // 确保有商家信息
+        if (!this.merchantInfo || !this.merchantInfo.id) {
+          console.error('商家信息不完整，无法加载砍价活动')
+          return
+        }
+        
+        const merchantId = this.merchantInfo.id
+        const response = await fetch(`/api/bargain/merchant/${merchantId}`, {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('jwtToken')}`,
+            'Content-Type': 'application/json'
+          }
+        })
+        
+        if (response.ok) {
+          const result = await response.json()
+          this.bargainActivities = result.data || []
+        } else {
+          console.error('获取砍价活动列表失败')
+        }
+      } catch (error) {
+        console.error('获取砍价活动列表出错:', error)
+      }
+    },
+
+    async addBargainActivity() {
+      if (this.isSubmitting) return
+      
+      // 验证价格
+      if (this.newBargain.currentPrice >= this.newBargain.originalPrice) {
+        alert('商家出价必须低于正常团购价格')
+        return
+      }
+      
+      this.isSubmitting = true
+      try {
+        // 确保有商家信息
+        if (!this.merchantInfo || !this.merchantInfo.id) {
+          alert('商家信息不完整，请重新登录')
+          this.$router.push('/merchant-login')
+          return
+        }
+        
+        const bargainData = {
+          ...this.newBargain,
+          merchantId: this.merchantInfo.id
+        }
+
+        const response = await fetch('/api/bargain/add', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('jwtToken')}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(bargainData)
+        })
+
+        if (response.ok) {
+          const result = await response.json()
+          if (result.success) {
+            alert('砍价活动添加成功！')
+            this.closeBargainModal()
+            this.loadBargainActivities() // 重新加载砍价活动列表
+          } else {
+            alert('添加失败：' + result.message)
+          }
+        } else {
+          alert('添加失败，请重试')
+        }
+      } catch (error) {
+        console.error('添加砍价活动出错:', error)
+        if (error.message.includes('Failed to fetch')) {
+          alert('无法连接到服务器，请确保后端服务正在运行')
+        } else {
+          alert('添加失败，请检查网络连接')
+        }
+      } finally {
+        this.isSubmitting = false
+      }
+    },
+
+    editBargainActivity(activity) {
+      // 设置编辑模式
+      this.isEditingBargain = true
+      this.editingBargain = { ...activity }
+      // 只有当有图片URL时才设置预览，否则保持为null
+      this.editBargainImagePreview = null // 清空预览，让模板逻辑处理显示
+      this.editBargainSearchKeyword = activity.address || ''
+      this.showAddBargainModal = true
+      
+      // 添加调试信息
+      console.log('=== 编辑砍价活动 ===')
+      console.log('isEditingBargain:', this.isEditingBargain)
+      console.log('editingBargain:', this.editingBargain)
+      console.log('showAddBargainModal:', this.showAddBargainModal)
+    },
+
+    async deleteBargainActivity(activityId) {
+      if (confirm('确定要删除此砍价活动吗？')) {
+        try {
+          const response = await fetch(`/api/bargain/${activityId}`, {
+            method: 'DELETE',
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('jwtToken')}`,
+              'Content-Type': 'application/json'
+            }
+          })
+
+          if (response.ok) {
+            const result = await response.json()
+            if (result.success) {
+              alert('砍价活动删除成功！')
+              this.loadBargainActivities() // 重新加载砍价活动列表
+            } else {
+              alert('删除失败：' + result.message)
+            }
+          } else {
+            alert('删除失败，请重试')
+          }
+        } catch (error) {
+          console.error('删除砍价活动出错:', error)
+          alert('删除失败，请检查网络连接')
+        }
+      }
+    },
+
+    handleBargainImageUpload(event) {
+      const file = event.target.files[0]
+      if (file) {
+        // 创建预览
+        const reader = new FileReader()
+        reader.onload = (e) => {
+          this.bargainImagePreview = e.target.result
+        }
+        reader.readAsDataURL(file)
+        
+        // 上传文件到服务器
+        this.uploadBargainFile(file)
+      }
+    },
+
+    async uploadBargainFile(file) {
+      try {
+        const formData = new FormData()
+        formData.append('file', file)
+        
+        const response = await fetch('/api/upload/image', {
+          method: 'POST',
+          body: formData
+        })
+        
+        if (response.ok) {
+          const result = await response.json()
+          if (result.success) {
+            // 设置图片URL为服务器返回的URL
+            this.newBargain.imageUrl = result.data.url
+            console.log('砍价活动图片上传成功:', this.newBargain.imageUrl)
+          } else {
+            alert('图片上传失败：' + result.message)
+          }
+        } else {
+          alert('图片上传失败，请重试')
+        }
+      } catch (error) {
+        console.error('砍价活动图片上传出错:', error)
+        alert('图片上传失败，请检查网络连接')
+      }
+    },
+
+    // 编辑砍价活动相关方法
+    handleEditBargainImageUpload(event) {
+      console.log('=== 图片上传事件被触发 ===')
+      console.log('事件对象:', event)
+      console.log('isEditingBargain:', this.isEditingBargain)
+      
+      const file = event.target.files[0]
+      console.log('选择的文件:', file)
+      
+      if (file) {
+        console.log('文件信息:', {
+          name: file.name,
+          size: file.size,
+          type: file.type
+        })
+        
+        // 创建预览
+        const reader = new FileReader()
+        reader.onload = (e) => {
+          console.log('文件预览创建成功')
+          this.editBargainImagePreview = e.target.result
+        }
+        reader.readAsDataURL(file)
+        
+        // 上传文件到服务器
+        console.log('开始上传文件到服务器...')
+        this.uploadEditBargainFile(file)
+      } else {
+        console.log('没有选择文件')
+      }
+    },
+
+    async uploadEditBargainFile(file) {
+      try {
+        const formData = new FormData()
+        formData.append('file', file)
+        
+        const response = await fetch('/api/upload/image', {
+          method: 'POST',
+          body: formData
+        })
+        
+        if (response.ok) {
+          const result = await response.json()
+          console.log('图片上传响应:', result)
+          if (result.success) {
+            // 设置图片URL为服务器返回的URL
+            this.editingBargain.imageUrl = result.data.url
+            console.log('编辑砍价活动图片上传成功:', this.editingBargain.imageUrl)
+            console.log('当前editingBargain对象:', this.editingBargain)
+          } else {
+            alert('图片上传失败：' + result.message)
+          }
+        } else {
+          alert('图片上传失败，请重试')
+        }
+      } catch (error) {
+        console.error('编辑砍价活动图片上传出错:', error)
+        alert('图片上传失败，请检查网络连接')
+      }
+    },
+
+    async updateBargainActivity() {
+      try {
+        this.isSubmitting = true
+        
+        // 验证必填字段
+        if (!this.editingBargain.packageName || !this.editingBargain.shopName || 
+            !this.editingBargain.category || !this.editingBargain.originalPrice || 
+            !this.editingBargain.currentPrice || !this.editingBargain.address) {
+          alert('请填写所有必填字段')
+          return
+        }
+
+        // 验证价格
+        if (this.editingBargain.currentPrice >= this.editingBargain.originalPrice) {
+          alert('商家出价必须低于正常团购价格')
+          return
+        }
+
+        // 添加调试日志
+        console.log('编辑砍价活动数据:', this.editingBargain)
+        console.log('图片URL:', this.editingBargain.imageUrl)
+        
+        const bargainData = {
+          packageName: this.editingBargain.packageName,
+          packageDesc: this.editingBargain.packageDesc,
+          shopName: this.editingBargain.shopName,
+          category: this.editingBargain.category,
+          originalPrice: this.editingBargain.originalPrice,
+          currentPrice: this.editingBargain.currentPrice,
+          address: this.editingBargain.address,
+          latitude: this.editingBargain.latitude,
+          longitude: this.editingBargain.longitude,
+          imageUrl: this.editingBargain.imageUrl,
+          merchantId: this.merchantInfo.id
+        }
+        
+        console.log('发送到后端的数据:', bargainData)
+
+        const response = await fetch(`/api/bargain/${this.editingBargain.id}`, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('jwtToken')}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(bargainData)
+        })
+        
+        if (response.ok) {
+          const result = await response.json()
+          if (result.success) {
+            alert('砍价活动更新成功！')
+            this.closeBargainModal()
+            this.loadBargainActivities() // 重新加载砍价活动列表
+          } else {
+            alert('更新失败：' + result.message)
+          }
+        } else {
+          alert('更新失败，请重试')
+        }
+      } catch (error) {
+        console.error('更新砍价活动出错:', error)
+        alert('更新失败，请检查网络连接')
+      } finally {
+        this.isSubmitting = false
+      }
+    },
+
+    // 编辑砍价活动地址搜索相关方法
+    onEditBargainSearchInput() {
+      const keyword = this.editBargainSearchKeyword.trim()
+      if (keyword.length < 2) {
+        this.editBargainSearchSuggestions = []
+        this.showEditBargainSearchResults = false
+        return
+      }
+
+      // 清除之前的定时器
+      if (this.editBargainSearchTimeout) {
+        clearTimeout(this.editBargainSearchTimeout)
+      }
+
+      // 设置新的定时器
+      this.editBargainSearchTimeout = setTimeout(() => {
+        this.searchEditBargainAddress(keyword)
+      }, 500)
+    },
+
+    async searchEditBargainAddress(keyword) {
+      try {
+        this.isEditBargainSearching = true
+        this.showEditBargainSearchResults = true
+
+        const response = await fetch(`https://restapi.amap.com/v3/place/text?key=YOUR_AMAP_KEY&keywords=${encodeURIComponent(keyword)}&city=杭州&output=json`)
+        const data = await response.json()
+
+        if (data.status === '1' && data.pois) {
+          this.editBargainSearchSuggestions = data.pois.map(poi => ({
+            id: poi.id,
+            title: poi.name,
+            address: poi.address,
+            type: poi.type,
+            location: poi.location
+          }))
+        } else {
+          this.editBargainSearchSuggestions = []
+        }
+      } catch (error) {
+        console.error('搜索编辑砍价活动地址出错:', error)
+        this.editBargainSearchSuggestions = []
+      } finally {
+        this.isEditBargainSearching = false
+      }
+    },
+
+    selectEditBargainSuggestion(suggestion) {
+      this.editingBargain.address = suggestion.title
+      const [lng, lat] = suggestion.location.split(',').map(Number)
+      this.editingBargain.longitude = lng
+      this.editingBargain.latitude = lat
+      this.editBargainSearchKeyword = suggestion.title
+      this.showEditBargainSearchResults = false
+    },
+
+    handleEditBargainSearchBlur() {
+      setTimeout(() => {
+        this.showEditBargainSearchResults = false
+      }, 200)
+    },
+
+    async getEditBargainCurrentLocation() {
+      try {
+        this.editBargainLocationStatus = 'loading'
+        this.editBargainLocationError = null
+
+        if (!navigator.geolocation) {
+          this.editBargainLocationStatus = 'error'
+          this.editBargainLocationError = '浏览器不支持地理定位'
+          return
+        }
+
+        const position = await new Promise((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 60000
+          })
+        })
+
+        this.editingBargain.latitude = position.coords.latitude
+        this.editingBargain.longitude = position.coords.longitude
+
+        // 根据坐标获取地址
+        try {
+          const response = await fetch(`https://restapi.amap.com/v3/geocode/regeo?key=YOUR_AMAP_KEY&location=${position.coords.longitude},${position.coords.latitude}&output=json`)
+          const data = await response.json()
+
+          if (data.status === '1' && data.regeocode) {
+            this.editingBargain.address = data.regeocode.formatted_address
+            this.editBargainSearchKeyword = data.regeocode.formatted_address
+          } else {
+            this.editingBargain.address = `纬度: ${position.coords.latitude.toFixed(6)}, 经度: ${position.coords.longitude.toFixed(6)}`
+            this.editBargainSearchKeyword = this.editingBargain.address
+          }
+        } catch (error) {
+          console.error('获取编辑砍价活动地址出错:', error)
+          this.editingBargain.address = `纬度: ${position.coords.latitude.toFixed(6)}, 经度: ${position.coords.longitude.toFixed(6)}`
+          this.editBargainSearchKeyword = this.editingBargain.address
+        }
+
+        this.editBargainLocationStatus = 'success'
+      } catch (error) {
+        console.error('获取编辑砍价活动当前位置出错:', error)
+        this.editBargainLocationStatus = 'error'
+        this.editBargainLocationError = error.message
+      }
+    },
+
+    resetBargainForm() {
+      this.newBargain = {
+        packageName: '',
+        packageDesc: '',
+        shopName: '',
+        category: '',
+        originalPrice: null,
+        currentPrice: null,
+        address: '',
+        latitude: null,
+        longitude: null,
+        imageUrl: ''
+      }
+      this.bargainSearchKeyword = ''
+      this.bargainSearchSuggestions = []
+      this.showBargainSearchResults = false
+      this.isBargainSearching = false
+      this.bargainLocationStatus = 'idle'
+      this.bargainLocationError = null
+      this.bargainImagePreview = null
+      
+      // 重置编辑相关数据
+      this.isEditingBargain = false
+      this.editingBargain = {
+        id: null,
+        packageName: '',
+        packageDesc: '',
+        shopName: '',
+        category: '',
+        originalPrice: null,
+        currentPrice: null,
+        address: '',
+        latitude: null,
+        longitude: null,
+        imageUrl: ''
+      }
+      this.editBargainImagePreview = null
+      this.editBargainSearchKeyword = ''
+      this.editBargainSearchSuggestions = []
+      this.showEditBargainSearchResults = false
+      this.isEditBargainSearching = false
+      this.editBargainLocationStatus = 'idle'
+      this.editBargainLocationError = null
+    },
+
+    closeBargainModal() {
+      this.showAddBargainModal = false
+      this.resetBargainForm()
+    },
+
+    goToBargainRequests() {
+      this.$router.push('/merchant-bargain-requests');
+    }
+
 
   }
 }
@@ -1655,6 +2595,38 @@ export default {
   background: #ff7875;
 }
 
+.add-bargain-btn {
+  background: #ff4d4f;
+  color: white;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 16px;
+  transition: background-color 0.2s;
+  margin-left: 12px;
+}
+
+.add-bargain-btn:hover {
+  background: #ff7875;
+}
+
+.bargain-requests-btn {
+  background: #ff4d4f;
+  color: white;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 16px;
+  transition: background-color 0.2s;
+  margin-left: 12px;
+}
+
+.bargain-requests-btn:hover {
+  background: #ff7875;
+}
+
 .shop-list h3 {
   margin-bottom: 20px;
   color: #333;
@@ -1771,6 +2743,118 @@ export default {
 
 .delete-btn:hover {
   background: #d32f2f;
+}
+
+/* 砍价活动列表样式 */
+.bargain-list {
+  margin-top: 40px;
+}
+
+.bargain-list h3 {
+  margin-bottom: 20px;
+  color: #333;
+}
+
+.bargain-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+.bargain-card {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.bargain-image {
+  height: 200px;
+  background: #f5f5f5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bargain-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.bargain-info {
+  padding: 15px;
+}
+
+.bargain-info h4 {
+  margin: 0 0 10px 0;
+  color: #333;
+  font-size: 16px;
+}
+
+.package-name {
+  color: #ff4d4f;
+  font-weight: 600;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.package-desc {
+  color: #666;
+  margin-bottom: 15px;
+  line-height: 1.4;
+  font-size: 12px;
+}
+
+.bargain-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.bargain-details span {
+  background: #f0f0f0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #666;
+}
+
+.bargain-details .category {
+  background: #ff4d4f;
+  color: white;
+}
+
+.bargain-details .original-price {
+  color: #999;
+  text-decoration: line-through;
+}
+
+.bargain-details .current-price {
+  color: #ff4d4f;
+  font-weight: 600;
+}
+
+.bargain-details .discount-rate {
+  background: #fff2f0;
+  color: #ff4d4f;
+  font-weight: 500;
+}
+
+.bargain-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.bargain-actions button {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.2s;
 }
 
 /* 模态框样式 */
