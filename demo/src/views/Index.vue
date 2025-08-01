@@ -211,7 +211,12 @@
                 <span>返现规则：{{ shop.rebateRule }}</span>
                 <span>反馈要求：{{ shop.needFeedback ? '需要' : '不需要' }}</span>
                 <span v-if="shop.address">地址：{{ shop.address }}</span>
-                <span v-if="shop.distance" class="distance-info">距离：{{ shop.distance }}</span>
+                <div class="distance-action-row">
+                  <span v-if="shop.distance" class="distance-info">距离：{{ shop.distance }}</span>
+                  <button class="join-activity-btn" @click="joinActivity(shop)">
+                    参加活动
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -414,7 +419,7 @@ export default {
   // =========================
   // 生命周期钩子
   // =========================
-  async mounted() {
+  async   mounted() {
     // 这里可监听swiper事件等
     await this.loadAllShops()
     
@@ -433,6 +438,9 @@ export default {
     
     // 监听地址变化事件
     this.setupAddressChangeListener()
+    
+    // 监听商家名额更新事件
+    this.setupQuotaUpdateListener()
     
     // 自动获取用户位置（已移到App.vue中）
     // this.getCurrentLocation()
@@ -643,10 +651,22 @@ export default {
     },
     async loadAllShops() {
       try {
+        // 优先从localStorage加载数据
+        const savedShops = localStorage.getItem('allShops');
+        if (savedShops) {
+          this.allShops = JSON.parse(savedShops);
+          this.finalFilteredShops = [...this.allShops];
+
+          return;
+        }
+        
+        // 如果localStorage没有数据，从API加载
         const response = await fetch('http://localhost:8000/api/shop/all')
         if (response.ok) {
           const result = await response.json()
           this.allShops = result.data || []
+          // 保存到localStorage
+          localStorage.setItem('allShops', JSON.stringify(this.allShops));
           // 初始化finalFilteredShops
           this.finalFilteredShops = [...this.allShops]
         } else {
@@ -873,6 +893,180 @@ export default {
     selectServiceType(type) {
       this.selectedServiceType = type;
       this.applyFilterPanel(); // 点击后立即触发筛选更新
+    },
+    
+    // 参加活动
+    async joinActivity(shop) {
+      const activityType = shop.serviceType === '外卖上门' ? 'takeout' : 'groupbuy';
+      const activityTypeText = shop.serviceType === '外卖上门' ? '外卖活动' : '团购活动';
+      
+      // 检查名额
+      if (shop.quota <= 0) {
+        alert('抱歉，该活动名额已满！');
+        return;
+      }
+      
+      if (confirm(`确认参加${shop.name}的${activityTypeText}吗？\n\n平台：${shop.platform}\n返现规则：${shop.rebateRule}\n反馈要求：${shop.needFeedback ? '需要' : '不需要'}\n剩余名额：${shop.quota}`)) {
+        // 减少名额
+        shop.quota--;
+        
+        // 更新本地存储中的商家数据
+        this.updateShopQuota(shop);
+        
+        await this.createOrder(shop, activityType);
+      }
+    },
+    
+    // 创建订单
+    async createOrder(shop, activityType) {
+      try {
+        // 生成订单号
+        const orderNo = this.generateOrderNo();
+        
+        // 获取返现规则
+        const rebateRule = shop.rebateRule || shop.rebate || '';
+        
+        // 创建订单对象
+        const order = {
+          id: Date.now(),
+          orderNo: orderNo,
+          activityType: activityType,
+          shopName: shop.name,
+          packageName: shop.platform + '活动',
+          packageDesc: shop.description || '暂无描述',
+          originalPrice: 0, // 外卖/团购活动没有原价概念
+          currentPrice: 0, // 外卖/团购活动没有现价概念
+          status: 'pending',
+          createTime: new Date().toLocaleString(),
+          bargainAmount: 0,
+          requestedPrice: 0,
+          needFeedback: shop.needFeedback || false,
+          rebateRule: rebateRule,
+          feedbackSubmitted: false
+        };
+        
+
+        
+        // 保存到localStorage
+        this.saveOrderToStorage(order);
+        
+        // 同时保存到数据库
+        await this.saveOrderToDatabase(order);
+        
+        alert(`订单创建成功！\n订单号：${orderNo}\n请到订单页面查看详情。`);
+      } catch (error) {
+        console.error('创建订单失败:', error);
+        alert('创建订单失败，请稍后重试');
+      }
+    },
+    
+    // 生成订单号
+    generateOrderNo() {
+      const timestamp = Date.now();
+      const random = Math.floor(Math.random() * 1000);
+      return `ORDER${timestamp}${random}`;
+    },
+    
+    // 保存订单到localStorage
+    saveOrderToStorage(order) {
+      try {
+        const existingOrders = localStorage.getItem('userOrders');
+        let orders = [];
+        
+        if (existingOrders) {
+          orders = JSON.parse(existingOrders);
+        }
+        
+        orders.unshift(order);
+        localStorage.setItem('userOrders', JSON.stringify(orders));
+      } catch (error) {
+        console.error('保存订单失败:', error);
+      }
+    },
+    
+    // 保存订单到数据库
+    async saveOrderToDatabase(order) {
+      try {
+        const orderData = {
+          orderNo: order.orderNo,
+          userId: 1, // 模拟用户ID
+          activityType: order.activityType,
+          shopName: order.shopName,
+          packageName: order.packageName,
+          packageDesc: order.packageDesc,
+          originalPrice: order.originalPrice,
+          currentPrice: order.currentPrice,
+          bargainAmount: order.bargainAmount,
+          requestedPrice: order.requestedPrice,
+          status: order.status,
+          needFeedback: order.needFeedback,
+          rebateRule: order.rebateRule,
+          feedbackSubmitted: order.feedbackSubmitted
+        };
+        
+        const response = await fetch('http://localhost:8000/api/user-order/create', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(orderData)
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+          console.log('订单保存到数据库成功:', result.data);
+        } else {
+          console.error('订单保存到数据库失败:', result.message);
+        }
+      } catch (error) {
+        console.error('保存订单到数据库失败:', error);
+      }
+    },
+    
+    // 更新商家名额
+    updateShopQuota(shop) {
+      try {
+        // 更新allShops中的对应商家
+        const shopIndex = this.allShops.findIndex(s => s.id === shop.id);
+        if (shopIndex !== -1) {
+          this.allShops[shopIndex].quota = shop.quota;
+        }
+        
+        // 保存到localStorage
+        localStorage.setItem('allShops', JSON.stringify(this.allShops));
+      } catch (error) {
+        console.error('更新商家名额失败:', error);
+      }
+    },
+    
+    // 恢复商家名额
+    restoreShopQuota(shopName, activityType) {
+      try {
+        // 从allShops中找到对应商家
+        const shop = this.allShops.find(s => s.name === shopName);
+        if (shop) {
+          shop.quota++;
+          localStorage.setItem('allShops', JSON.stringify(this.allShops));
+        }
+      } catch (error) {
+        console.error('恢复商家名额失败:', error);
+      }
+    },
+    
+    // 设置商家名额更新监听器
+    setupQuotaUpdateListener() {
+      window.addEventListener('shopQuotaUpdated', (event) => {
+        const { shopName, newQuota } = event.detail;
+        
+        // 更新allShops中的对应商家
+        const shop = this.allShops.find(s => s.name === shopName);
+        if (shop) {
+          shop.quota = newQuota;
+        }
+        
+        // 重新应用筛选，更新显示
+        this.applyFilterPanel();
+      });
     }
   }
 }
@@ -1597,6 +1791,31 @@ export default {
   color: #ff4d4f !important;
   font-weight: 500;
   border: 1px solid #ffccc7;
+}
+
+.distance-action-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.join-activity-btn {
+  padding: 6px 12px;
+  background: #ff4d4f;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+}
+
+.join-activity-btn:hover {
+  background: #ff7875;
+  transform: translateY(-1px);
 }
 
 .location-tip {

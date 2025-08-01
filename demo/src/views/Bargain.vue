@@ -292,6 +292,9 @@ export default {
             requestedPrice: result.data.requestedPrice
           });
           
+          // 同时创建订单
+          this.createBargainOrder(shop, result.data);
+          
           shop.bargainAmount = '';
           alert('砍价申请已提交，请等待商家回复！');
         } else {
@@ -335,6 +338,49 @@ export default {
         }
       } catch (error) {
         console.error('加载砍价记录失败:', error);
+      }
+    },
+    
+    // 创建砍价订单
+    createBargainOrder(shop, bargainData) {
+      try {
+        // 创建订单对象
+        const order = {
+          id: Date.now(),
+          orderNo: bargainData.orderNo,
+          activityType: 'bargain',
+          shopName: shop.name,
+          packageName: shop.packageName,
+          packageDesc: shop.packageDesc,
+          originalPrice: shop.originalPrice,
+          currentPrice: shop.currentPrice,
+          status: 'pending',
+          createTime: new Date().toLocaleString(),
+          bargainAmount: shop.bargainAmount,
+          requestedPrice: bargainData.requestedPrice
+        };
+        
+        // 保存到localStorage
+        this.saveOrderToStorage(order);
+      } catch (error) {
+        console.error('创建砍价订单失败:', error);
+      }
+    },
+    
+    // 保存订单到localStorage
+    saveOrderToStorage(order) {
+      try {
+        const existingOrders = localStorage.getItem('userOrders');
+        let orders = [];
+        
+        if (existingOrders) {
+          orders = JSON.parse(existingOrders);
+        }
+        
+        orders.unshift(order);
+        localStorage.setItem('userOrders', JSON.stringify(orders));
+      } catch (error) {
+        console.error('保存订单失败:', error);
       }
     }
   }
