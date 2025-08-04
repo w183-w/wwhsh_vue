@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据库检查 - 完全独立版本</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #1890ff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #40a9ff;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .info {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        .warning {
+            background: #fff3cd;
+            color: #856404;
+        }
+        input[type="text"] {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin: 5px;
+            width: 200px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>数据库检查 - 完全独立版本</h1>
+        <p style="color: #666;">此页面用于检查数据库中的订单数据，完全独立，不依赖Vue.js</p>
+        
+        <div>
+            <h3>1. 检查所有订单</h3>
+            <button onclick="checkAllOrders()">检查所有订单</button>
+            <div id="allOrdersResult" class="result"></div>
+        </div>
+        
+        <div>
+            <h3>2. 检查用户订单</h3>
+            <button onclick="checkUserOrders()">检查用户订单</button>
+            <div id="userOrdersResult" class="result"></div>
+        </div>
+        
+        <div>
+            <h3>3. 检查单个订单</h3>
+            <input type="text" id="orderNoInput" placeholder="输入订单号">
+            <button onclick="checkSingleOrder()">检查单个订单</button>
+            <div id="singleOrderResult" class="result"></div>
+        </div>
+        
+        <div>
+            <h3>4. 测试订单更新</h3>
+            <button onclick="testOrderUpdate()">测试订单更新</button>
+            <div id="updateResult" class="result"></div>
+        </div>
+        
+        <div>
+            <h3>5. 连接状态检查</h3>
+            <button onclick="checkConnection()">检查后端连接</button>
+            <div id="connectionResult" class="result"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentOrders = [];
+        
+        async function checkConnection() {
+            const resultDiv = document.getElementById('connectionResult');
+            resultDiv.textContent = '正在检查后端连接...';
+            resultDiv.className = 'result info';
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/user-order/all');
+                if (response.ok) {
+                    resultDiv.textContent = '✅ 后端连接正常！\n状态码: ' + response.status;
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.textContent = '❌ 后端连接异常\n状态码: ' + response.status;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = '❌ 无法连接到后端\n错误: ' + error.message;
+                resultDiv.className = 'result error';
+            }
+        }
+        
+        async function checkAllOrders() {
+            const resultDiv = document.getElementById('allOrdersResult');
+            resultDiv.textContent = '正在检查所有订单...';
+            resultDiv.className = 'result info';
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/user-order/all');
+                const result = await response.json();
+                
+                if (result.success) {
+                    resultDiv.textContent = `找到 ${result.data.length} 个订单:\n\n`;
+                    result.data.forEach((order, index) => {
+                        resultDiv.textContent += `订单 ${index + 1}:\n`;
+                        resultDiv.textContent += `  ID: ${order.id}\n`;
+                        resultDiv.textContent += `  订单号: ${order.orderNo}\n`;
+                        resultDiv.textContent += `  用户ID: ${order.userId}\n`;
+                        resultDiv.textContent += `  状态: ${order.status}\n`;
+                        resultDiv.textContent += `  店铺: ${order.shopName}\n`;
+                        resultDiv.textContent += `  创建时间: ${order.createTime}\n`;
+                        resultDiv.textContent += `  下单时间: ${order.orderTime || '未设置'}\n`;
+                        resultDiv.textContent += `  更新时间: ${order.updateTime || '未设置'}\n`;
+                        resultDiv.textContent += `  反馈状态: ${order.feedbackStatus || '未设置'}\n\n`;
+                    });
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.textContent = `检查失败: ${result.message}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = `错误: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+        
+        async function checkUserOrders() {
+            const resultDiv = document.getElementById('userOrdersResult');
+            resultDiv.textContent = '正在检查用户订单...';
+            resultDiv.className = 'result info';
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/user-order/user/1');
+                const result = await response.json();
+                
+                if (result.success) {
+                    currentOrders = result.data;
+                    resultDiv.textContent = `用户1有 ${currentOrders.length} 个订单:\n\n`;
+                    currentOrders.forEach((order, index) => {
+                        resultDiv.textContent += `订单 ${index + 1}:\n`;
+                        resultDiv.textContent += `  ID: ${order.id}\n`;
+                        resultDiv.textContent += `  订单号: ${order.orderNo}\n`;
+                        resultDiv.textContent += `  状态: ${order.status}\n`;
+                        resultDiv.textContent += `  店铺: ${order.shopName}\n`;
+                        resultDiv.textContent += `  创建时间: ${order.createTime}\n`;
+                        resultDiv.textContent += `  下单时间: ${order.orderTime || '未设置'}\n`;
+                        resultDiv.textContent += `  更新时间: ${order.updateTime || '未设置'}\n`;
+                        resultDiv.textContent += `  反馈状态: ${order.feedbackStatus || '未设置'}\n\n`;
+                    });
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.textContent = `检查失败: ${result.message}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = `错误: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+        
+        async function checkSingleOrder() {
+            const orderNo = document.getElementById('orderNoInput').value.trim();
+            if (!orderNo) {
+                alert('请输入订单号');
+                return;
+            }
+            
+            const resultDiv = document.getElementById('singleOrderResult');
+            resultDiv.textContent = `正在检查订单: ${orderNo}...`;
+            resultDiv.className = 'result info';
+            
+            try {
+                const response = await fetch(`http://localhost:8000/api/user-order/order-no/${orderNo}`);
+                const result = await response.json();
+                
+                if (result.success) {
+                    const order = result.data;
+                    resultDiv.textContent = `订单详情:\n`;
+                    resultDiv.textContent += `  ID: ${order.id}\n`;
+                    resultDiv.textContent += `  订单号: ${order.orderNo}\n`;
+                    resultDiv.textContent += `  用户ID: ${order.userId}\n`;
+                    resultDiv.textContent += `  活动类型: ${order.activityType}\n`;
+                    resultDiv.textContent += `  店铺: ${order.shopName}\n`;
+                    resultDiv.textContent += `  套餐: ${order.packageName}\n`;
+                    resultDiv.textContent += `  原价: ${order.originalPrice}\n`;
+                    resultDiv.textContent += `  现价: ${order.currentPrice}\n`;
+                    resultDiv.textContent += `  砍价金额: ${order.bargainAmount}\n`;
+                    resultDiv.textContent += `  请求价格: ${order.requestedPrice}\n`;
+                    resultDiv.textContent += `  状态: ${order.status}\n`;
+                    resultDiv.textContent += `  需要反馈: ${order.needFeedback}\n`;
+                    resultDiv.textContent += `  返利规则: ${order.rebateRule}\n`;
+                    resultDiv.textContent += `  已提交反馈: ${order.feedbackSubmitted}\n`;
+                    resultDiv.textContent += `  反馈状态: ${order.feedbackStatus}\n`;
+                    resultDiv.textContent += `  创建时间: ${order.createTime}\n`;
+                    resultDiv.textContent += `  下单时间: ${order.orderTime || '未设置'}\n`;
+                    resultDiv.textContent += `  更新时间: ${order.updateTime || '未设置'}\n`;
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.textContent = `检查失败: ${result.message}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = `错误: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+        
+        async function testOrderUpdate() {
+            const resultDiv = document.getElementById('updateResult');
+            resultDiv.textContent = '正在测试订单更新...';
+            resultDiv.className = 'result info';
+            
+            if (currentOrders.length === 0) {
+                resultDiv.textContent = '请先检查用户订单获取数据';
+                resultDiv.className = 'result warning';
+                return;
+            }
+            
+            try {
+                const order = currentOrders[0];
+                resultDiv.textContent += `\n选择订单: ${order.orderNo} (当前状态: ${order.status})`;
+                
+                // 创建最简单的更新数据
+                const updateData = {
+                    id: order.id,
+                    orderNo: order.orderNo,
+                    userId: order.userId,
+                    activityType: order.activityType,
+                    shopName: order.shopName,
+                    packageName: order.packageName,
+                    packageDesc: order.packageDesc,
+                    originalPrice: order.originalPrice,
+                    currentPrice: order.currentPrice,
+                    bargainAmount: order.bargainAmount,
+                    requestedPrice: order.requestedPrice,
+                    status: 'confirmed', // 只更新状态
+                    needFeedback: order.needFeedback,
+                    rebateRule: order.rebateRule,
+                    feedbackSubmitted: order.feedbackSubmitted,
+                    feedbackStatus: order.feedbackStatus
+                };
+                
+                resultDiv.textContent += `\n\n发送数据:`;
+                resultDiv.textContent += `\n${JSON.stringify(updateData, null, 2)}`;
+                
+                const response = await fetch('http://localhost:8000/api/user-order/update', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(updateData)
+                });
+                
+                resultDiv.textContent += `\n\n响应状态: ${response.status}`;
+                
+                const result = await response.json();
+                resultDiv.textContent += `\n响应数据:`;
+                resultDiv.textContent += `\n${JSON.stringify(result, null, 2)}`;
+                
+                if (result.success) {
+                    resultDiv.textContent += `\n\n✅ 更新成功！`;
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.textContent += `\n\n❌ 更新失败: ${result.message}`;
+                    resultDiv.className = 'result error';
+                }
+                
+            } catch (error) {
+                resultDiv.textContent += `\n\n❌ 错误: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+        
+        // 页面加载时自动检查连接
+        window.onload = function() {
+            checkConnection();
+        };
+    </script>
+</body>
+</html> 

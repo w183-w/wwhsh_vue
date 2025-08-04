@@ -2,13 +2,18 @@
   <div class="merchant-bargain-requests">
     <div class="header">
       <h2>砍价请求管理</h2>
-      <div class="filter-section">
-        <select v-model="statusFilter" @change="loadBargainRequests">
-          <option value="">全部状态</option>
-          <option value="PENDING">等待处理</option>
-          <option value="ACCEPTED">已同意</option>
-          <option value="REJECTED">已拒绝</option>
-        </select>
+      <div class="header-actions">
+        <div class="filter-section">
+          <select v-model="statusFilter" @change="loadBargainRequests">
+            <option value="">全部状态</option>
+            <option value="PENDING">等待处理</option>
+            <option value="ACCEPTED">已同意</option>
+            <option value="REJECTED">已拒绝</option>
+          </select>
+        </div>
+        <button @click="cleanDeadData" class="clean-btn">清理死数据</button>
+        <button @click="showCleanupOptions" class="clean-all-btn">批量清理</button>
+        <button @click="cleanAllDeadData" class="clean-all-dead-btn">一键清理所有死数据</button>
       </div>
     </div>
 
@@ -187,6 +192,157 @@ export default {
       if (!timeStr) return ''
       const date = new Date(timeStr)
       return date.toLocaleString('zh-CN')
+    },
+
+    async cleanDeadData() {
+      if (!confirm('确定要清理所有已过期或无效的砍价请求数据吗？这将删除所有状态为“PENDING”且超过24小时的请求。')) {
+        return
+      }
+
+      try {
+        const merchantId = localStorage.getItem('merchantId')
+        if (!merchantId || merchantId === 'null') {
+          alert('商家ID不存在，请重新登录')
+          this.$router.push('/merchant-login')
+          return
+        }
+
+        const response = await fetch(`/api/bargain-request/clean-dead-data/${merchantId}`, {
+          method: 'DELETE'
+        })
+        const result = await response.json()
+
+        if (result.success) {
+          alert('已清理所有过期砍价请求！')
+          this.loadBargainRequests()
+        } else {
+          alert('清理失败：' + result.message)
+        }
+      } catch (error) {
+        console.error('清理砍价请求失败:', error)
+        alert('清理失败，请稍后重试')
+      }
+    },
+
+    showCleanupOptions() {
+      const options = {
+        deleteRequests: confirm('确定要删除所有砍价请求吗？这将删除所有状态为“PENDING”且超过24小时的请求。'),
+        deleteOrders: confirm('确定要删除所有订单吗？'),
+        deleteFeedbacks: confirm('确定要删除所有反馈吗？')
+      };
+
+      if (options.deleteRequests) {
+        this.deleteAllBargainRequests();
+      }
+      if (options.deleteOrders) {
+        this.deleteAllOrders();
+      }
+      if (options.deleteFeedbacks) {
+        this.deleteAllFeedbacks();
+      }
+    },
+
+    async deleteAllBargainRequests() {
+      try {
+        const merchantId = localStorage.getItem('merchantId');
+        if (!merchantId || merchantId === 'null') {
+          alert('商家ID不存在，请重新登录');
+          this.$router.push('/merchant-login');
+          return;
+        }
+        const response = await fetch(`/api/bargain-request/delete-all/${merchantId}`, {
+          method: 'DELETE'
+        });
+        const result = await response.json();
+        if (result.success) {
+          alert('已删除所有砍价请求！');
+          this.loadBargainRequests();
+        } else {
+          alert('删除砍价请求失败：' + result.message);
+        }
+      } catch (error) {
+        console.error('删除砍价请求失败:', error);
+        alert('删除砍价请求失败，请稍后重试');
+      }
+    },
+
+    async deleteAllOrders() {
+      try {
+        const merchantId = localStorage.getItem('merchantId');
+        if (!merchantId || merchantId === 'null') {
+          alert('商家ID不存在，请重新登录');
+          this.$router.push('/merchant-login');
+          return;
+        }
+        const response = await fetch(`/api/order/delete-all/${merchantId}`, {
+          method: 'DELETE'
+        });
+        const result = await response.json();
+        if (result.success) {
+          alert('已删除所有订单！');
+          this.loadBargainRequests(); // Reload to update order numbers
+        } else {
+          alert('删除订单失败：' + result.message);
+        }
+      } catch (error) {
+        console.error('删除订单失败:', error);
+        alert('删除订单失败，请稍后重试');
+      }
+    },
+
+    async deleteAllFeedbacks() {
+      try {
+        const merchantId = localStorage.getItem('merchantId');
+        if (!merchantId || merchantId === 'null') {
+          alert('商家ID不存在，请重新登录');
+          this.$router.push('/merchant-login');
+          return;
+        }
+        const response = await fetch(`/api/feedback/delete-all/${merchantId}`, {
+          method: 'DELETE'
+        });
+        const result = await response.json();
+        if (result.success) {
+          alert('已删除所有反馈！');
+          this.loadBargainRequests(); // Reload to update feedback counts
+        } else {
+          alert('删除反馈失败：' + result.message);
+        }
+      } catch (error) {
+        console.error('删除反馈失败:', error);
+        alert('删除反馈失败，请稍后重试');
+      }
+    },
+
+    async cleanAllDeadData() {
+      if (!confirm('⚠️ 警告：这将删除所有砍价请求数据！\n\n此操作不可恢复，确定要继续吗？')) {
+        return;
+      }
+
+      try {
+        const merchantId = localStorage.getItem('merchantId');
+        if (!merchantId || merchantId === 'null') {
+          alert('商家ID不存在，请重新登录');
+          this.$router.push('/merchant-login');
+          return;
+        }
+
+        // 直接删除所有砍价请求
+        const response = await fetch(`/api/bargain-request/merchant/${merchantId}`, {
+          method: 'DELETE'
+        });
+        
+        if (response.ok) {
+          alert('✅ 已成功清理所有砍价请求数据！');
+          this.bargainRequests = []; // 清空本地数据
+        } else {
+          const result = await response.json();
+          alert('清理失败：' + (result.message || '未知错误'));
+        }
+      } catch (error) {
+        console.error('清理砍价请求失败:', error);
+        alert('清理失败，请稍后重试');
+      }
     }
   }
 }
@@ -214,12 +370,66 @@ export default {
   font-size: 24px;
 }
 
+.header-actions {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+}
+
 .filter-section select {
   padding: 8px 12px;
   border: 1px solid #ddd;
   border-radius: 4px;
   font-size: 14px;
   background: white;
+}
+
+.clean-btn {
+  padding: 8px 15px;
+  border: none;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  background: #e74c3c;
+  color: white;
+  transition: all 0.3s ease;
+}
+
+.clean-btn:hover {
+  background: #c0392b;
+}
+
+.clean-all-btn {
+  padding: 8px 15px;
+  border: none;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  background: #f39c12;
+  color: white;
+  transition: all 0.3s ease;
+}
+
+.clean-all-btn:hover {
+  background: #d68910;
+}
+
+.clean-all-dead-btn {
+  padding: 8px 15px;
+  border: none;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  background: #8e44ad;
+  color: white;
+  transition: all 0.3s ease;
+}
+
+.clean-all-dead-btn:hover {
+  background: #7d3c98;
 }
 
 .requests-container {
@@ -432,6 +642,11 @@ export default {
     flex-direction: column;
     gap: 15px;
     align-items: stretch;
+  }
+
+  .header-actions {
+    flex-direction: column;
+    gap: 10px;
   }
   
   .request-header {

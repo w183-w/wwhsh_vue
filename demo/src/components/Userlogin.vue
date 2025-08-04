@@ -104,7 +104,7 @@ export default {
         return
       }
       this.isSubmitting = true
-      let url = '/api/login'
+      let url = '/api/user/login'
       let redirect = '/index'
       if (this.identity === 'merchant') {
         url = '/api/merchant/login'

@@ -23,6 +23,9 @@
       <button @click="goToBargainRequests" class="bargain-requests-btn">
         砍价请求管理
       </button>
+      <button @click="refreshQuotas" class="refresh-quota-btn" :disabled="isRefreshingQuotas">
+        {{ isRefreshingQuotas ? '刷新中...' : '刷新名额' }}
+      </button>
     </div>
 
     <!-- 店铺列表 -->
@@ -860,7 +863,8 @@ export default {
       isEditBargainSearching: false,
       editBargainLocationStatus: 'idle',
       editBargainLocationError: null,
-      editBargainSearchTimeout: null
+      editBargainSearchTimeout: null,
+      isRefreshingQuotas: false
     }
   },
   mounted() {
@@ -918,7 +922,9 @@ export default {
         
         if (response.ok) {
           const result = await response.json()
+          console.log('获取到的店铺数据:', result.data)
           this.shops = result.data || []
+          console.log('更新后的shops数组:', this.shops)
         } else {
           console.error('获取店铺列表失败')
         }
@@ -2369,6 +2375,45 @@ export default {
 
     goToBargainRequests() {
       this.$router.push('/merchant-bargain-requests');
+    },
+
+    async refreshQuotas() {
+      if (!confirm('确定要刷新所有店铺的名额吗？\n\n这将把所有店铺的名额恢复到数据库中的初始数量。\n\n外婆家：3个名额\n肯德基：5个名额\n麦当劳：1个名额\n其他店铺：根据活动类型设置\n\n⚠️ 此操作不可撤销！')) {
+        return;
+      }
+
+      this.isRefreshingQuotas = true;
+
+      try {
+        const merchantId = this.merchantInfo.id;
+        const response = await fetch(`/api/user-quota/refresh/${merchantId}`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('jwtToken')}`,
+            'Content-Type': 'application/json'
+          }
+        });
+
+        const result = await response.json();
+        if (result.success) {
+          // 重新加载店铺列表以获取最新的名额数据
+          await this.loadShops();
+          
+          // 触发店铺数据更新事件，通知首页更新数据
+          window.dispatchEvent(new CustomEvent('shopsUpdated'));
+          
+          alert(`✅ 名额刷新成功！\n\n已重置 ${result.refreshedCount} 个店铺的名额。\n\n外婆家：3个名额\n肯德基：5个名额\n麦当劳：1个名额\n其他店铺：根据活动类型设置\n\n所有店铺的名额都已恢复到初始配置。`);
+          console.log('✅ 名额刷新成功，重置了', result.refreshedCount, '个活动');
+        } else {
+          alert('❌ 刷新名额失败: ' + result.message);
+          console.error('❌ 刷新名额失败:', result.message);
+        }
+      } catch (error) {
+        alert('❌ 网络错误，刷新名额失败。\n\n请检查网络连接或稍后重试。');
+        console.error('❌ 刷新名额失败:', error);
+      } finally {
+        this.isRefreshingQuotas = false;
+      }
     }
 
 
@@ -2577,7 +2622,11 @@ export default {
 }
 
 .actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 30px;
+  flex-wrap: wrap;
 }
 
 .add-btn {
@@ -3209,5 +3258,26 @@ export default {
   background: #f5f5f5;
   padding: 6px 10px;
   border-radius: 4px;
+}
+
+.refresh-quota-btn {
+  background: #ff4d4f;
+  color: white;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 16px;
+  transition: background-color 0.2s;
+  margin-left: 12px;
+}
+
+.refresh-quota-btn:hover {
+  background: #ff7875;
+}
+
+.refresh-quota-btn:disabled {
+  background: #ccc;
+  cursor: not-allowed;
 }
 </style> 

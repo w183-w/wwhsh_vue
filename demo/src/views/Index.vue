@@ -450,7 +450,9 @@ export default {
   beforeDestroy() {
     // 移除地址变化监听器
     window.removeEventListener('addressChanged', this.handleAddressChange);
-    console.log('地址变化监听器已移除');
+    // 移除店铺更新监听器
+    window.removeEventListener('shopsUpdated', this.handleShopsUpdate);
+    console.log('事件监听器已移除');
   },
   
   // =========================
@@ -651,39 +653,65 @@ export default {
     },
     async loadAllShops() {
       try {
-        // 优先从localStorage加载数据
-        const savedShops = localStorage.getItem('allShops');
-        if (savedShops) {
-          this.allShops = JSON.parse(savedShops);
-          this.finalFilteredShops = [...this.allShops];
-
-          return;
-        }
-        
-        // 如果localStorage没有数据，从API加载
+        // 从API加载最新数据，不使用localStorage缓存
         const response = await fetch('http://localhost:8000/api/shop/all')
         if (response.ok) {
           const result = await response.json()
           this.allShops = result.data || []
-          // 保存到localStorage
+          // 保存到localStorage作为备份
           localStorage.setItem('allShops', JSON.stringify(this.allShops));
           // 初始化finalFilteredShops
           this.finalFilteredShops = [...this.allShops]
+          console.log('✅ 从数据库加载店铺数据成功，共', this.allShops.length, '个店铺');
         } else {
-          console.log('后端服务不可用')
-          this.allShops = []
-          this.finalFilteredShops = []
+          console.log('后端服务不可用，尝试从localStorage加载备份数据');
+          // 如果API不可用，尝试从localStorage加载备份数据
+          const savedShops = localStorage.getItem('allShops');
+          if (savedShops) {
+            this.allShops = JSON.parse(savedShops);
+            this.finalFilteredShops = [...this.allShops];
+            console.log('⚠️ 使用localStorage备份数据，共', this.allShops.length, '个店铺');
+          } else {
+            this.allShops = []
+            this.finalFilteredShops = []
+            console.log('❌ 无法加载店铺数据');
+          }
         }
       } catch (e) {
-        console.log('加载店铺数据失败')
-        this.allShops = []
-        this.finalFilteredShops = []
+        console.log('加载店铺数据失败，尝试从localStorage加载备份数据:', e);
+        // 如果API调用失败，尝试从localStorage加载备份数据
+        const savedShops = localStorage.getItem('allShops');
+        if (savedShops) {
+          this.allShops = JSON.parse(savedShops);
+          this.finalFilteredShops = [...this.allShops];
+          console.log('⚠️ 使用localStorage备份数据，共', this.allShops.length, '个店铺');
+        } else {
+          this.allShops = []
+          this.finalFilteredShops = []
+          console.log('❌ 无法加载店铺数据');
+        }
       }
     },
     
     // 设置店铺更新监听器
     setupShopUpdateListener() {
-      // 简单版本，暂时不处理复杂的更新逻辑
+      // 监听店铺数据更新事件
+      window.addEventListener('shopsUpdated', this.handleShopsUpdate);
+    },
+    
+    // 处理店铺数据更新事件
+    handleShopsUpdate() {
+      console.log('收到店铺数据更新事件，重新加载店铺数据');
+      this.loadAllShops();
+    },
+    
+    // 强制刷新店铺数据
+    async forceRefreshShops() {
+      console.log('强制刷新店铺数据');
+      // 清除localStorage缓存
+      localStorage.removeItem('allShops');
+      // 重新加载数据
+      await this.loadAllShops();
     },
     
     getImageUrl(url) {
