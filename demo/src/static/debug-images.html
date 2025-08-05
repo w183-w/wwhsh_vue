@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片显示调试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            border: 1px solid #ddd;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+        .image-test {
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .image-test img {
+            max-width: 200px;
+            max-height: 150px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .error {
+            color: red;
+            background: #ffe6e6;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .success {
+            color: green;
+            background: #e6ffe6;
+            padding: 10px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <h1>图片显示调试</h1>
+    
+    <div class="test-section">
+        <h2>1. 测试支付截图</h2>
+        <div class="image-test">
+            <h3>payment-test.jpg</h3>
+            <img src="http://localhost:8000/uploads/payment-test.jpg" 
+                 alt="支付截图" 
+                 onload="console.log('支付截图加载成功')" 
+                 onerror="console.log('支付截图加载失败')">
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>2. 测试反馈图片</h2>
+        <div class="image-test">
+            <h3>5353640b-32fa-4d08-ae12-a893484bf57d.png</h3>
+            <img src="http://localhost:8000/uploads/5353640b-32fa-4d08-ae12-a893484bf57d.png" 
+                 alt="反馈图片" 
+                 onload="console.log('反馈图片加载成功')" 
+                 onerror="console.log('反馈图片加载失败')">
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>3. 测试其他图片</h2>
+        <div class="image-test">
+            <h3>869ff3e7-6129-4612-be7b-d5a3ee64e188.png</h3>
+            <img src="http://localhost:8000/uploads/869ff3e7-6129-4612-be7b-d5a3ee64e188.png" 
+                 alt="其他图片" 
+                 onload="console.log('其他图片加载成功')" 
+                 onerror="console.log('其他图片加载失败')">
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>4. 测试不存在的图片</h2>
+        <div class="image-test">
+            <h3>不存在的图片</h3>
+            <img src="http://localhost:8000/uploads/nonexistent.jpg" 
+                 alt="不存在的图片" 
+                 onload="console.log('不存在的图片加载成功')" 
+                 onerror="console.log('不存在的图片加载失败')">
+        </div>
+    </div>
+
+    <script>
+        // 页面加载完成后检查图片状态
+        window.onload = function() {
+            console.log('页面加载完成，检查图片状态...');
+            
+            const images = document.querySelectorAll('img');
+            images.forEach((img, index) => {
+                console.log(`图片 ${index + 1}:`, {
+                    src: img.src,
+                    naturalWidth: img.naturalWidth,
+                    naturalHeight: img.naturalHeight,
+                    complete: img.complete
+                });
+            });
+        };
+    </script>
+</body>
+</html> 

@@ -175,7 +175,7 @@
                 <!-- 我已下单按钮 - 只在待确认状态且反馈未被处理时显示 -->
                 <button 
                   v-if="order.status === 'pending' && order.feedbackStatus !== 'rejected' && order.feedbackStatus !== 'approved' && order.status !== 'completed'" 
-                  @click="markAsOrdered(order)" 
+                  @click="showPaymentDialog(order)" 
                   class="action-btn primary"
                 >
                   我已下单
@@ -281,7 +281,7 @@
                 <!-- 我已下单按钮 - 只在待确认状态且反馈未被处理时显示 -->
                 <button 
                   v-if="order.status === 'pending' && order.feedbackStatus !== 'rejected' && order.feedbackStatus !== 'approved' && order.status !== 'completed'" 
-                  @click="markAsOrdered(order)" 
+                  @click="showPaymentDialog(order)" 
                   class="action-btn primary"
                 >
                   我已下单
@@ -416,6 +416,55 @@
       </div>
     </div>
 
+    <!-- 支付信息弹窗 -->
+    <div v-if="showPaymentModal" class="modal-overlay" @click="closePaymentModal">
+      <div class="modal-content" @click.stop>
+        <div class="modal-header">
+          <h3>确认支付信息</h3>
+          <button class="close-btn" @click="closePaymentModal">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="payment-form">
+            <div class="form-group">
+              <label>订单信息</label>
+              <div class="order-summary">
+                <p><strong>订单号：</strong>{{ paymentOrder && paymentOrder.orderNo }}</p>
+                <p><strong>商家：</strong>{{ paymentOrder && paymentOrder.shopName }}</p>
+                <p><strong>返现规则：</strong>{{ paymentOrder && paymentOrder.rebateRule }}</p>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>实付金额 <span class="required">*</span></label>
+              <input 
+                type="number" 
+                v-model="actualPaidAmount" 
+                :min="0.01"
+                step="0.01"
+                placeholder="请输入实际支付金额"
+                class="amount-input"
+              />
+            </div>
+            <div class="form-group">
+              <label>支付截图 <span class="required">*</span></label>
+              <input 
+                type="file" 
+                @change="handlePaymentFileUpload" 
+                accept="image/*"
+                class="file-input"
+              />
+              <small>请上传支付截图，用于返现计算</small>
+            </div>
+            <div class="form-actions">
+              <button class="action-btn cancel" @click="closePaymentModal">取消</button>
+              <button class="action-btn primary" @click="confirmPayment">
+                确认支付
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- 反馈弹窗 -->
     <div v-if="showFeedbackModal" class="modal-overlay" @click="closeFeedbackModal">
        <div class="modal-content" @click.stop>
@@ -480,7 +529,11 @@ export default {
       showFeedbackModal: false,
       feedbackOrder: null,
       feedbackContent: '',
-      feedbackFile: null
+      feedbackFile: null,
+      showPaymentModal: false,
+      paymentOrder: null,
+      actualPaidAmount: '',
+      paymentFile: null
     }
   },
   computed: {
@@ -907,6 +960,112 @@ export default {
     },
     
 
+
+    // 显示支付对话框
+    showPaymentDialog(order) {
+      this.paymentOrder = order;
+      this.showPaymentModal = true;
+      this.actualPaidAmount = '';
+      this.paymentFile = null;
+    },
+    
+    // 关闭支付对话框
+    closePaymentModal() {
+      this.showPaymentModal = false;
+      this.paymentOrder = null;
+      this.actualPaidAmount = '';
+      this.paymentFile = null;
+    },
+    
+    // 处理支付文件上传
+    handlePaymentFileUpload(event) {
+      const file = event.target.files[0];
+      if (file && file.type.startsWith('image/') && file.size <= 5 * 1024 * 1024) {
+        this.paymentFile = file;
+      } else {
+        alert('请选择有效的图片文件（小于5MB）');
+        event.target.value = '';
+      }
+    },
+    
+    // 确认支付信息
+    async confirmPayment() {
+      if (!this.actualPaidAmount || !this.paymentFile) {
+        alert('请完善支付信息');
+        return;
+      }
+      
+      try {
+        console.log('开始上传图片...', {
+          fileName: this.paymentFile.name,
+          fileSize: this.paymentFile.size,
+          fileType: this.paymentFile.type
+        });
+        
+        // 先上传图片
+        const formData = new FormData();
+        formData.append('file', this.paymentFile);
+        
+        const uploadResponse = await fetch('http://localhost:8000/api/upload', {
+          method: 'POST',
+          body: formData
+        });
+        
+        console.log('上传响应状态:', uploadResponse.status, uploadResponse.statusText);
+        
+        if (!uploadResponse.ok) {
+          const errorText = await uploadResponse.text();
+          console.error('上传失败响应:', errorText);
+          throw new Error(`图片上传失败: ${uploadResponse.status} ${uploadResponse.statusText}`);
+        }
+        
+        const uploadResult = await uploadResponse.json();
+        console.log('上传结果:', uploadResult);
+        
+        if (!uploadResult.success) {
+          throw new Error(uploadResult.message || '图片上传失败');
+        }
+        
+        const imagePath = uploadResult.data;
+        console.log('图片路径:', imagePath);
+        
+        // 更新订单支付信息
+        const paymentData = {
+          actualPaidAmount: parseFloat(this.actualPaidAmount),
+          paymentScreenshot: imagePath
+        };
+        
+        console.log('更新支付信息:', paymentData);
+        
+        const paymentResponse = await fetch(`http://localhost:8000/api/user-order/update-payment/${this.paymentOrder.orderNo}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(paymentData)
+        });
+        
+        console.log('支付信息更新响应状态:', paymentResponse.status);
+        
+        if (!paymentResponse.ok) {
+          const errorText = await paymentResponse.text();
+          console.error('支付信息更新失败响应:', errorText);
+          throw new Error(`支付信息更新失败: ${paymentResponse.status} ${paymentResponse.statusText}`);
+        }
+        
+        const paymentResult = await paymentResponse.json();
+        console.log('支付信息更新结果:', paymentResult);
+        
+        if (paymentResult.success) {
+          // 支付信息更新成功后，标记为已下单
+          await this.markAsOrdered(this.paymentOrder);
+          this.closePaymentModal();
+        } else {
+          throw new Error(paymentResult.message || '支付信息更新失败');
+        }
+      } catch (error) {
+        console.error('确认支付失败:', error);
+        alert('确认支付失败：' + error.message);
+      }
+    },
 
     // 标记为已下单
     async markAsOrdered(order) {
@@ -2052,6 +2211,32 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* 支付表单样式 */
+.payment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.amount-input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.amount-input:focus {
+  outline: none;
+  border-color: #1890ff;
+  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+}
+
+.required {
+  color: #ff4d4f;
 }
 
 .form-group {

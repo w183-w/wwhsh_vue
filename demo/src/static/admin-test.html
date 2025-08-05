@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员界面测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            border: 1px solid #ddd;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+        .data-display {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        button {
+            background: #1890ff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #40a9ff;
+        }
+        .image-preview {
+            max-width: 200px;
+            max-height: 150px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .error {
+            color: red;
+            background: #ffe6e6;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .success {
+            color: green;
+            background: #e6ffe6;
+            padding: 10px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <h1>管理员界面测试</h1>
+    
+    <div class="test-section">
+        <h2>1. 测试订单数据加载</h2>
+        <button onclick="loadOrders()">加载订单数据</button>
+        <div id="ordersResult" class="data-display"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>2. 测试反馈数据加载</h2>
+        <button onclick="loadFeedbacks()">加载反馈数据</button>
+        <div id="feedbacksResult" class="data-display"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>3. 测试图片URL生成</h2>
+        <button onclick="testImageUrls()">测试图片URL</button>
+        <div id="imageResult" class="data-display"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>4. 测试图片显示</h2>
+        <div id="imageDisplay"></div>
+    </div>
+
+    <script>
+        let ordersData = [];
+        let feedbacksData = [];
+        
+        function getImageUrl(fileName) {
+            if (!fileName) return '';
+            const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'];
+            const hasImageExtension = imageExtensions.some(ext => 
+                fileName.toLowerCase().endsWith(ext)
+            );
+            
+            if (hasImageExtension) {
+                return `http://localhost:8000/uploads/${fileName}`;
+            }
+            return '';
+        }
+        
+        function getOrderPaymentInfo(orderNo) {
+            if (!orderNo || !ordersData) return null;
+            const order = ordersData.find(o => o.orderNo === orderNo);
+            if (order && (order.actualPaidAmount || order.paymentScreenshot)) {
+                return {
+                    actualPaidAmount: order.actualPaidAmount,
+                    paymentScreenshot: order.paymentScreenshot
+                };
+            }
+            return null;
+        }
+        
+        async function loadOrders() {
+            try {
+                const response = await fetch('http://localhost:8000/api/admin/orders');
+                const result = await response.json();
+                
+                if (result.success) {
+                    const allOrders = [];
+                    
+                    if (result.userOrders) {
+                        result.userOrders.forEach(order => {
+                            allOrders.push({
+                                id: order.id,
+                                orderNo: order.orderNo,
+                                shopName: order.shopName,
+                                activityType: order.activityType,
+                                status: order.status,
+                                createTime: order.createTime,
+                                orderTime: order.orderTime,
+                                actualPaidAmount: order.actualPaidAmount,
+                                paymentScreenshot: order.paymentScreenshot,
+                                type: 'user_order'
+                            });
+                        });
+                    }
+                    
+                    if (result.bargainRequests) {
+                        result.bargainRequests.forEach(order => {
+                            allOrders.push({
+                                id: order.id,
+                                orderNo: order.orderNo || `BARGAIN${order.id}`,
+                                shopName: order.shopName,
+                                activityType: 'bargain',
+                                status: order.status || 'pending',
+                                createTime: order.createTime,
+                                type: 'bargain_order'
+                            });
+                        });
+                    }
+                    
+                    ordersData = allOrders;
+                    document.getElementById('ordersResult').innerHTML = 
+                        '<div class="success">订单数据加载成功！</div>' +
+                        JSON.stringify(allOrders, null, 2);
+                } else {
+                    document.getElementById('ordersResult').innerHTML = 
+                        '<div class="error">订单数据加载失败: ' + result.message + '</div>';
+                }
+            } catch (error) {
+                document.getElementById('ordersResult').innerHTML = 
+                    '<div class="error">订单数据加载失败: ' + error.message + '</div>';
+            }
+        }
+        
+        async function loadFeedbacks() {
+            try {
+                const response = await fetch('http://localhost:8000/api/admin/feedbacks');
+                const result = await response.json();
+                
+                if (result.success && result.feedbacks && result.feedbacks.length > 0) {
+                    feedbacksData = result.feedbacks.map(feedback => ({
+                        id: feedback.id,
+                        orderNo: feedback.orderNo,
+                        shopName: feedback.shopName,
+                        activityType: feedback.activityType,
+                        content: feedback.content,
+                        status: feedback.status || 'pending',
+                        submitTime: feedback.submitTime,
+                        reviewTime: feedback.reviewTime,
+                        reviewNote: feedback.reviewNote,
+                        fileName: feedback.fileName
+                    }));
+                    
+                    document.getElementById('feedbacksResult').innerHTML = 
+                        '<div class="success">反馈数据加载成功！</div>' +
+                        JSON.stringify(feedbacksData, null, 2);
+                } else {
+                    document.getElementById('feedbacksResult').innerHTML = 
+                        '<div class="error">反馈数据加载失败或为空</div>';
+                }
+            } catch (error) {
+                document.getElementById('feedbacksResult').innerHTML = 
+                    '<div class="error">反馈数据加载失败: ' + error.message + '</div>';
+            }
+        }
+        
+        function testImageUrls() {
+            let result = '';
+            
+            // 测试订单中的支付截图
+            if (ordersData.length > 0) {
+                result += '=== 订单支付截图 ===\n';
+                ordersData.forEach(order => {
+                    if (order.paymentScreenshot) {
+                        const imageUrl = getImageUrl(order.paymentScreenshot);
+                        result += `订单 ${order.orderNo}: ${imageUrl}\n`;
+                    }
+                });
+            }
+            
+            // 测试反馈中的图片
+            if (feedbacksData.length > 0) {
+                result += '\n=== 反馈图片 ===\n';
+                feedbacksData.forEach(feedback => {
+                    if (feedback.fileName) {
+                        const imageUrl = getImageUrl(feedback.fileName);
+                        result += `反馈 ${feedback.id}: ${imageUrl}\n`;
+                    }
+                });
+            }
+            
+            document.getElementById('imageResult').textContent = result || '没有找到图片数据';
+        }
+        
+        // 页面加载时自动加载数据
+        window.onload = function() {
+            loadOrders();
+            loadFeedbacks();
+        };
+    </script>
+</body>
+</html> 

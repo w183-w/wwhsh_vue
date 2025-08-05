@@ -228,6 +228,15 @@
               <p><strong>活动类型：</strong>{{ getActivityTypeText(order.activityType) }}</p>
               <p><strong>创建时间：</strong>{{ order.createTime }}</p>
               <p v-if="order.orderTime"><strong>下单时间：</strong>{{ order.orderTime }}</p>
+              <p v-if="order.actualPaidAmount"><strong>实付金额：</strong>¥{{ order.actualPaidAmount }}</p>
+              <p v-if="order.paymentScreenshot"><strong>支付截图：</strong>
+                <img 
+                  :src="getImageUrl(order.paymentScreenshot)" 
+                  :alt="order.paymentScreenshot"
+                  @click="previewImage(order.paymentScreenshot)"
+                  class="payment-screenshot"
+                />
+              </p>
             </div>
             <div class="order-actions">
               <button @click="viewOrderDetail(order)" class="action-btn secondary">查看详情</button>
@@ -278,7 +287,7 @@
             <p><strong>活动类型：</strong>{{ getActivityTypeText(feedback.activityType) }}</p>
             <p><strong>提交时间：</strong>{{ feedback.submitTime }}</p>
             <p v-if="feedback.content"><strong>反馈内容：</strong>{{ feedback.content }}</p>
-            <p v-if="feedback.fileName"><strong>上传文件：</strong>{{ feedback.fileName }}</p>
+            <p v-if="feedback.fileName"><strong>评论图片：</strong>{{ feedback.fileName }}</p>
             <div v-if="feedback.fileName" class="feedback-image-section">
               <div class="image-preview">
                 <img 
@@ -286,7 +295,30 @@
                   :alt="feedback.fileName"
                   @click="previewImage(feedback.fileName)"
                   class="feedback-image"
+                  @error="handleImageError"
                 />
+              </div>
+            </div>
+            
+            <!-- 显示付款图片 -->
+            <div v-if="feedback.orderNo" class="payment-image-section">
+              <p><strong>付款信息：</strong></p>
+              <div v-if="getOrderPaymentInfo(feedback.orderNo)" class="payment-info">
+                <p v-if="getOrderPaymentInfo(feedback.orderNo).actualPaidAmount">
+                  <strong>实付金额：</strong>¥{{ getOrderPaymentInfo(feedback.orderNo).actualPaidAmount }}
+                </p>
+                <p v-if="getOrderPaymentInfo(feedback.orderNo).paymentScreenshot">
+                  <strong>付款截图：</strong>
+                </p>
+                <div v-if="getOrderPaymentInfo(feedback.orderNo).paymentScreenshot" class="payment-image-preview">
+                  <img 
+                    :src="getImageUrl(getOrderPaymentInfo(feedback.orderNo).paymentScreenshot)" 
+                    :alt="getOrderPaymentInfo(feedback.orderNo).paymentScreenshot"
+                    @click="previewImage(getOrderPaymentInfo(feedback.orderNo).paymentScreenshot)"
+                    class="payment-image"
+                    @error="handleImageError"
+                  />
+                </div>
               </div>
             </div>
             <p v-if="feedback.reviewNote"><strong>审核备注：</strong>{{ feedback.reviewNote }}</p>
@@ -329,7 +361,7 @@
             <div v-if="selectedFeedback.content" class="feedback-content">
               {{ selectedFeedback.content }}
             </div>
-            <p v-if="selectedFeedback.fileName"><strong>上传文件：</strong>{{ selectedFeedback.fileName }}</p>
+            <p v-if="selectedFeedback.fileName"><strong>评论图片：</strong>{{ selectedFeedback.fileName }}</p>
             <div v-if="selectedFeedback.fileName" class="feedback-image-section">
               <p><strong>图片预览：</strong></p>
               <div class="image-preview">
@@ -338,7 +370,30 @@
                   :alt="selectedFeedback.fileName"
                   @click="previewImage(selectedFeedback.fileName)"
                   class="feedback-image"
+                  @error="handleImageError"
                 />
+              </div>
+            </div>
+            
+            <!-- 显示付款图片 -->
+            <div v-if="selectedFeedback.orderNo" class="payment-image-section">
+              <p><strong>付款信息：</strong></p>
+              <div v-if="getOrderPaymentInfo(selectedFeedback.orderNo)" class="payment-info">
+                <p v-if="getOrderPaymentInfo(selectedFeedback.orderNo).actualPaidAmount">
+                  <strong>实付金额：</strong>¥{{ getOrderPaymentInfo(selectedFeedback.orderNo).actualPaidAmount }}
+                </p>
+                <p v-if="getOrderPaymentInfo(selectedFeedback.orderNo).paymentScreenshot">
+                  <strong>付款截图：</strong>
+                </p>
+                <div v-if="getOrderPaymentInfo(selectedFeedback.orderNo).paymentScreenshot" class="payment-image-preview">
+                  <img 
+                    :src="getImageUrl(getOrderPaymentInfo(selectedFeedback.orderNo).paymentScreenshot)" 
+                    :alt="getOrderPaymentInfo(selectedFeedback.orderNo).paymentScreenshot"
+                    @click="previewImage(getOrderPaymentInfo(selectedFeedback.orderNo).paymentScreenshot)"
+                    class="payment-image"
+                    @error="handleImageError"
+                  />
+                </div>
               </div>
             </div>
             <p v-if="selectedFeedback.reviewNote"><strong>审核备注：</strong>{{ selectedFeedback.reviewNote }}</p>
@@ -588,6 +643,8 @@ export default {
                  status: order.status,
                  createTime: order.createTime,
                  orderTime: order.orderTime,
+                 actualPaidAmount: order.actualPaidAmount,
+                 paymentScreenshot: order.paymentScreenshot,
                  type: 'user_order'
                });
              });
@@ -627,18 +684,20 @@ export default {
          const result = await response.json();
          
          if (result.success && result.feedbacks && result.feedbacks.length > 0) {
-           this.feedbacks = result.feedbacks.map(feedback => ({
-             id: feedback.id,
-             orderNo: feedback.orderNo,
-             shopName: feedback.shopName,
-             activityType: feedback.activityType,
-             content: feedback.content,
-             status: feedback.status || 'pending',
-             submitTime: feedback.submitTime,
-             reviewTime: feedback.reviewTime,
-             reviewNote: feedback.reviewNote,
-             fileName: feedback.fileName
-           }));
+           this.feedbacks = result.feedbacks.map(feedback => {
+             return {
+               id: feedback.id,
+               orderNo: feedback.orderNo,
+               shopName: feedback.shopName,
+               activityType: feedback.activityType,
+               content: feedback.content,
+               status: feedback.status || 'pending',
+               submitTime: feedback.submitTime,
+               reviewTime: feedback.reviewTime,
+               reviewNote: feedback.reviewNote,
+               fileName: feedback.fileName
+             };
+           });
          } else {
            console.log('数据库中没有反馈数据，尝试从localStorage加载');
            // 如果数据库中没有数据，尝试从localStorage加载
@@ -1014,6 +1073,41 @@ export default {
         return `http://localhost:8000/uploads/${fileName}`;
       }
       return '';
+    },
+    
+    // 获取订单付款信息
+    getOrderPaymentInfo(orderNo) {
+      if (!orderNo || !this.orders) return null;
+      const order = this.orders.find(o => o.orderNo === orderNo);
+      if (order && (order.actualPaidAmount || order.paymentScreenshot)) {
+        return {
+          actualPaidAmount: order.actualPaidAmount,
+          paymentScreenshot: order.paymentScreenshot
+        };
+      }
+      return null;
+    },
+    
+    // 处理图片加载错误
+    handleImageError(event) {
+      console.error('图片加载失败:', event.target.src);
+      event.target.style.display = 'none';
+      // 可以显示一个占位符图片
+      const placeholder = document.createElement('div');
+      placeholder.className = 'image-placeholder';
+      placeholder.textContent = '图片加载失败';
+      placeholder.style.cssText = `
+        width: 100px;
+        height: 100px;
+        background: #f0f0f0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #999;
+        font-size: 12px;
+        border: 1px dashed #ccc;
+      `;
+      event.target.parentNode.appendChild(placeholder);
     },
     
     previewImage(fileName) {
@@ -1483,6 +1577,65 @@ export default {
 }
 
 .feedback-image:hover {
+  transform: scale(1.05);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+/* 付款图片相关样式 */
+.payment-image-section {
+  margin: 15px 0;
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 6px;
+  border-left: 4px solid #007bff;
+}
+
+.payment-info {
+  margin-top: 10px;
+}
+
+.payment-image-preview {
+  margin-top: 10px;
+}
+
+.payment-image {
+  max-width: 200px;
+  max-height: 150px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.payment-image:hover {
+  transform: scale(1.05);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+.image-placeholder {
+  width: 100px;
+  height: 100px;
+  background: #f0f0f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #999;
+  font-size: 12px;
+  border: 1px dashed #ccc;
+  border-radius: 4px;
+}
+
+.payment-screenshot {
+  max-width: 150px;
+  max-height: 100px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: transform 0.2s;
+  margin-left: 10px;
+}
+
+.payment-screenshot:hover {
   transform: scale(1.05);
   box-shadow: 0 2px 8px rgba(0,0,0,0.2);
 }

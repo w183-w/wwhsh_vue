@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试支付流程</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            border: 1px solid #ddd;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+        .form-group {
+            margin: 15px 0;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            background: #1890ff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #40a9ff;
+        }
+        .result {
+            background: #f0f0f0;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <h1>测试支付流程</h1>
+    
+    <div class="test-section">
+        <h2>1. 更新订单支付信息</h2>
+        <div class="form-group">
+            <label>订单号:</label>
+            <input type="text" id="orderNo" value="ORDER1754273644602102">
+        </div>
+        <div class="form-group">
+            <label>实付金额:</label>
+            <input type="number" id="actualPaidAmount" value="188.00" step="0.01">
+        </div>
+        <div class="form-group">
+            <label>支付截图文件名:</label>
+            <input type="text" id="paymentScreenshot" value="payment-screenshot-test.jpg">
+        </div>
+        <button onclick="updatePayment()">更新支付信息</button>
+        <div id="paymentResult" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>2. 提交反馈</h2>
+        <div class="form-group">
+            <label>订单号:</label>
+            <input type="text" id="feedbackOrderNo" value="ORDER1754273644602102">
+        </div>
+        <div class="form-group">
+            <label>反馈内容:</label>
+            <textarea id="feedbackContent" rows="4">这是一条测试反馈，服务很好，价格实惠！</textarea>
+        </div>
+        <div class="form-group">
+            <label>图片文件名:</label>
+            <input type="text" id="feedbackFileName" value="feedback-image-test.jpg">
+        </div>
+        <button onclick="submitFeedback()">提交反馈</button>
+        <div id="feedbackResult" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>3. 查看管理员数据</h2>
+        <button onclick="checkAdminOrders()">查看订单数据</button>
+        <button onclick="checkAdminFeedbacks()">查看反馈数据</button>
+        <div id="adminResult" class="result"></div>
+    </div>
+
+    <script>
+        async function updatePayment() {
+            const orderNo = document.getElementById('orderNo').value;
+            const actualPaidAmount = parseFloat(document.getElementById('actualPaidAmount').value);
+            const paymentScreenshot = document.getElementById('paymentScreenshot').value;
+            
+            try {
+                const response = await fetch(`http://localhost:8000/api/user-order/update-payment/${orderNo}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        actualPaidAmount: actualPaidAmount,
+                        paymentScreenshot: paymentScreenshot
+                    })
+                });
+                
+                const result = await response.json();
+                document.getElementById('paymentResult').textContent = JSON.stringify(result, null, 2);
+            } catch (error) {
+                document.getElementById('paymentResult').textContent = '错误: ' + error.message;
+            }
+        }
+        
+        async function submitFeedback() {
+            const orderNo = document.getElementById('feedbackOrderNo').value;
+            const content = document.getElementById('feedbackContent').value;
+            const fileName = document.getElementById('feedbackFileName').value;
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/feedback/submit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        orderNo: orderNo,
+                        content: content,
+                        fileName: fileName,
+                        shopName: '测试商家',
+                        activityType: 'groupbuy'
+                    })
+                });
+                
+                const result = await response.json();
+                document.getElementById('feedbackResult').textContent = JSON.stringify(result, null, 2);
+            } catch (error) {
+                document.getElementById('feedbackResult').textContent = '错误: ' + error.message;
+            }
+        }
+        
+        async function checkAdminOrders() {
+            try {
+                const response = await fetch('http://localhost:8000/api/admin/orders');
+                const result = await response.json();
+                document.getElementById('adminResult').textContent = '订单数据:\n' + JSON.stringify(result, null, 2);
+            } catch (error) {
+                document.getElementById('adminResult').textContent = '错误: ' + error.message;
+            }
+        }
+        
+        async function checkAdminFeedbacks() {
+            try {
+                const response = await fetch('http://localhost:8000/api/admin/feedbacks');
+                const result = await response.json();
+                document.getElementById('adminResult').textContent = '反馈数据:\n' + JSON.stringify(result, null, 2);
+            } catch (error) {
+                document.getElementById('adminResult').textContent = '错误: ' + error.message;
+            }
+        }
+    </script>
+</body>
+</html> 
